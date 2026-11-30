@@ -1,89 +1,123 @@
 import React from 'react';
-import { X, CheckCircle2, Calendar, Clock, MapPin, Armchair, QrCode } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 
-export default function TicketModal({ booking, onClose }) {
+export default function TicketModal({ booking, onClose, onGoToBookings }) {
   if (!booking) return null;
 
+  const qrPayload = JSON.stringify({
+    app: 'eMovieTicket',
+    ref: booking.bookingId,
+    movie: booking.movieTitle,
+    date: booking.date,
+    time: booking.showtime,
+    seats: booking.seats,
+    auditorium: booking.auditorium || 'IMAX Hall 1',
+    verified: true,
+  });
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-700/80 bg-slate-900 shadow-2xl">
-        {/* Top Banner */}
-        <div className="bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-5 text-slate-950">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl">
+        {/* Top Ticket Header */}
+        <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 p-5 text-white">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Booking Confirmed
+            <span className="rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
+              Confirmed E-Ticket
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-slate-950/15 p-1.5 text-slate-950 transition hover:bg-slate-950/25"
+              className="rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold hover:bg-black/40"
             >
-              <X className="h-4 w-4" />
+              ✕
             </button>
           </div>
-          <h2 className="mt-3 text-2xl font-black tracking-tight">{booking.movieTitle}</h2>
-          <p className="text-xs font-semibold opacity-85">{booking.hall}</p>
+          <h3 className="mt-3 text-xl font-extrabold leading-tight">{booking.movieTitle}</h3>
+          <p className="mt-1 text-xs text-indigo-100">
+            {booking.auditorium || 'IMAX Laser Hall 1'} • {booking.date} at {booking.showtime}
+          </p>
         </div>
 
-        {/* Ticket Body */}
-        <div className="space-y-4 p-6">
-          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-xs">
+        {/* Ticket Body & Perforation Divider */}
+        <div className="p-6">
+          <div className="grid grid-cols-2 gap-4 text-xs">
             <div>
-              <span className="flex items-center gap-1 text-slate-500">
-                <MapPin className="h-3.5 w-3.5 text-amber-400" /> Theater
+              <span className="block text-slate-400 uppercase">Seats</span>
+              <span className="text-base font-extrabold text-emerald-400">
+                {booking.seats.join(', ')}
               </span>
-              <p className="mt-1 font-bold text-slate-100">{booking.theaterName}</p>
+            </div>
+            <div className="text-right">
+              <span className="block text-slate-400 uppercase">Total Paid</span>
+              <span className="text-base font-extrabold text-white">
+                ${booking.totalPrice.toFixed(2)}
+              </span>
             </div>
             <div>
-              <span className="flex items-center gap-1 text-slate-500">
-                <Calendar className="h-3.5 w-3.5 text-amber-400" /> Date
-              </span>
-              <p className="mt-1 font-bold text-slate-100">{booking.dateLabel}</p>
+              <span className="block text-slate-400 uppercase">Booking Ref</span>
+              <span className="font-mono font-semibold text-indigo-300">{booking.bookingId}</span>
             </div>
-            <div>
-              <span className="flex items-center gap-1 text-slate-500">
-                <Clock className="h-3.5 w-3.5 text-amber-400" /> Showtime
-              </span>
-              <p className="mt-1 font-bold text-slate-100">{booking.showtime}</p>
-            </div>
-            <div>
-              <span className="flex items-center gap-1 text-slate-500">
-                <Armchair className="h-3.5 w-3.5 text-amber-400" /> Seats ({booking.seats.length})
-              </span>
-              <p className="mt-1 font-extrabold text-amber-400">{booking.seats.join(', ')}</p>
+            <div className="text-right">
+              <span className="block text-slate-400 uppercase">Avg Sightline</span>
+              <span className="font-semibold text-sky-300">{booking.avgImmersion || 94}%</span>
             </div>
           </div>
 
-          {/* Perforated Divider */}
-          <div className="relative flex items-center justify-between py-1">
-            <div className="-ml-9 h-6 w-6 rounded-full bg-slate-950" />
-            <div className="w-full border-t-2 border-dashed border-slate-700" />
-            <div className="-mr-9 h-6 w-6 rounded-full bg-slate-950" />
+          {/* Perforated Cutout Line */}
+          <div className="relative my-6 border-t-2 border-dashed border-slate-700">
+            <span className="absolute -left-9 -top-3 h-6 w-6 rounded-full bg-black" />
+            <span className="absolute -right-9 -top-3 h-6 w-6 rounded-full bg-black" />
           </div>
 
-          {/* QR Code & Booking Reference */}
-          <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/90 p-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                Booking Reference
-              </p>
-              <p className="mt-0.5 font-mono text-lg font-extrabold text-white">{booking.id}</p>
-              <p className="mt-1 text-xs text-slate-400">
-                Total Paid: <span className="font-bold text-emerald-400">${booking.totalAmount.toFixed(2)}</span>
-              </p>
+          {/* Scannable QR Code */}
+          <div className="flex flex-col items-center justify-center">
+            <div className="rounded-2xl bg-white p-3.5 shadow-lg">
+              <QRCodeSVG
+                value={qrPayload}
+                size={168}
+                bgColor="#ffffff"
+                fgColor="#0f172a"
+                level="M"
+                marginSize={2}
+              />
             </div>
-            <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-white p-2 text-slate-950">
-              <QrCode className="h-12 w-12" />
-            </div>
+            <p className="mt-3 text-center text-xs font-medium text-slate-300">
+              Scan at theater entrance gate for instant admission
+            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-500">{booking.bookingId}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
-          >
-            Done
-          </button>
+          {/* Action Buttons */}
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-white hover:bg-slate-700 transition"
+            >
+              Print / Save PDF
+            </button>
+            {onGoToBookings ? (
+              <button
+                type="button"
+                onClick={onGoToBookings}
+                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition"
+              >
+                My Bookings →
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition"
+              >
+                Done
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

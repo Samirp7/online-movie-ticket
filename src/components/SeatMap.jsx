@@ -1,184 +1,156 @@
-import React from 'react';
-import { ROWS, COLS, SEAT_TIERS, getTierForRow } from '../data/mockCinemaData';
-import { Eye } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ROWS,
+  COLS,
+  getSeatTier,
+  findBestContiguousSeats,
+} from '../utils/seatPerspective';
 
 export default function SeatMap({
-  occupiedSeats,
-  selectedSeats,
-  activePovSeat,
+  selectedSeats = [],
+  occupiedSeats = [],
   onToggleSeat,
+  onBulkSelectSeats,
   onHoverSeat,
 }) {
+  const [partySize, setPartySize] = useState(2);
+
+  const handleAutoPick = () => {
+    const recommended = findBestContiguousSeats(occupiedSeats, partySize);
+    if (recommended.length > 0 && onBulkSelectSeats) {
+      onBulkSelectSeats(recommended);
+      if (onHoverSeat) onHoverSeat(recommended[0]);
+    }
+  };
+
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-6">
-      {/* Header & Legend */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
+      {/* Smart Seat Finder Toolbar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-950/25 p-3">
         <div>
-          <h3 className="text-base font-bold text-white sm:text-lg">
-            Select Your Auditorium Seats
-          </h3>
-          <p className="text-xs text-slate-400">
-            Click any seat to select it and immediately preview the screen view from that seat.
+          <p className="text-xs font-bold text-indigo-300 uppercase tracking-wider">
+            Smart Seat Finder
+          </p>
+          <p className="text-xs text-slate-300">
+            Auto-select the highest-rated sightline block for your group
           </p>
         </div>
 
-        {/* Pricing Tier Legend */}
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          {Object.values(SEAT_TIERS).map((tier) => (
-            <span
-              key={tier.id}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${tier.badgeClass}`}
-            >
-              <span>{tier.label}</span>
-              <span className="font-bold">${tier.price}</span>
-            </span>
-          ))}
+        <div className="flex items-center gap-2">
+          <select
+            value={partySize}
+            onChange={(e) => setPartySize(Number(e.target.value))}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-indigo-500 focus:outline-none"
+          >
+            {[1, 2, 3, 4, 5, 6].map((num) => (
+              <option key={num} value={num}>
+                {num} {num === 1 ? 'Guest' : 'Guests'}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={handleAutoPick}
+            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500 transition cursor-pointer"
+          >
+            Auto-Pick Best Seats
+          </button>
         </div>
       </div>
 
-      {/* Curved Screen Graphic */}
-      <div className="mx-auto mb-7 max-w-xl text-center">
-        <div className="relative mx-auto h-7 w-full overflow-hidden">
-          <div className="mx-auto h-14 w-[92%] rounded-t-[100%] border-t-4 border-amber-400 bg-gradient-to-b from-amber-400/25 to-transparent shadow-[0_-8px_28px_rgba(251,191,36,0.35)]" />
-        </div>
-        <p className="-mt-1 text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300/90">
-          Curved IMAX Laser Screen — All Eyes This Way
-        </p>
+      {/* Curved Screen Indicator */}
+      <div className="mb-6 text-center">
+        <div className="mx-auto h-2.5 w-4/5 rounded-t-full bg-gradient-to-r from-transparent via-indigo-400 to-transparent shadow-[0_6px_24px_rgba(99,102,241,0.75)]" />
+        <span className="mt-1.5 inline-block text-[10px] font-semibold tracking-[0.3em] text-slate-400 uppercase">
+          Cinema Screen This Way
+        </span>
       </div>
 
-      {/* Interactive Seat Grid */}
+      {/* Auditorium Rows */}
       <div className="overflow-x-auto pb-2">
-        <div className="mx-auto min-w-[540px] max-w-2xl space-y-2">
+        <div className="min-w-[500px] space-y-2">
           {ROWS.map((row) => {
-            const tier = getTierForRow(row);
+            const tier = getSeatTier(row);
             return (
-              <div key={row} className="flex items-center justify-center gap-1.5 sm:gap-2">
-                {/* Left Row Label */}
-                <span className="w-5 text-center text-xs font-bold text-slate-500">{row}</span>
+              <div key={row} className="flex items-center justify-center gap-1.5">
+                <span className="w-5 text-center text-xs font-bold text-slate-400">{row}</span>
 
-                {/* Left Block (Cols 1-6) */}
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {COLS.slice(0, 6).map((col) => {
+                <div className="flex items-center gap-1.5">
+                  {COLS.map((col) => {
                     const seatId = `${row}${col}`;
                     const isOccupied = occupiedSeats.includes(seatId);
                     const isSelected = selectedSeats.includes(seatId);
-                    const isActivePov = activePovSeat === seatId;
+
+                    let seatClasses =
+                      'border-slate-700 bg-slate-800/90 text-slate-300 hover:border-indigo-400 hover:bg-indigo-500/20';
+
+                    if (tier.color === 'indigo') {
+                      seatClasses =
+                        'border-indigo-500/40 bg-indigo-950/50 text-indigo-200 hover:border-indigo-400 hover:bg-indigo-600/30';
+                    } else if (tier.color === 'amber') {
+                      seatClasses =
+                        'border-amber-500/40 bg-amber-950/40 text-amber-200 hover:border-amber-400 hover:bg-amber-600/30';
+                    }
+
+                    if (isOccupied) {
+                      seatClasses =
+                        'border-slate-800 bg-slate-900/40 text-slate-600 cursor-not-allowed opacity-45';
+                    } else if (isSelected) {
+                      seatClasses =
+                        'border-emerald-300 bg-emerald-500 text-slate-950 font-extrabold shadow-[0_0_12px_rgba(16,185,129,0.65)] scale-105';
+                    }
 
                     return (
-                      <SeatButton
-                        key={seatId}
-                        seatId={seatId}
-                        col={col}
-                        tier={tier}
-                        isOccupied={isOccupied}
-                        isSelected={isSelected}
-                        isActivePov={isActivePov}
-                        onToggle={() => onToggleSeat(seatId)}
-                        onHover={() => onHoverSeat(seatId)}
-                      />
+                      <React.Fragment key={seatId}>
+                        <button
+                          type="button"
+                          disabled={isOccupied}
+                          onMouseEnter={() => !isOccupied && onHoverSeat && onHoverSeat(seatId)}
+                          onMouseLeave={() => onHoverSeat && onHoverSeat(null)}
+                          onClick={() => onToggleSeat(seatId)}
+                          title={`${seatId} • ${tier.name} ($${tier.price})`}
+                          className={`h-7 w-7 sm:h-8 sm:w-8 rounded-t-lg border text-[11px] font-semibold transition-all duration-150 ${seatClasses}`}
+                        >
+                          {col}
+                        </button>
+                        {/* Center Aisle Gap after Column 6 */}
+                        {col === 6 && <div className="w-4 sm:w-6" />}
+                      </React.Fragment>
                     );
                   })}
                 </div>
 
-                {/* Center Aisle */}
-                <div className="w-5 text-center text-[9px] font-semibold text-slate-700">|</div>
-
-                {/* Right Block (Cols 7-12) */}
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {COLS.slice(6, 12).map((col) => {
-                    const seatId = `${row}${col}`;
-                    const isOccupied = occupiedSeats.includes(seatId);
-                    const isSelected = selectedSeats.includes(seatId);
-                    const isActivePov = activePovSeat === seatId;
-
-                    return (
-                      <SeatButton
-                        key={seatId}
-                        seatId={seatId}
-                        col={col}
-                        tier={tier}
-                        isOccupied={isOccupied}
-                        isSelected={isSelected}
-                        isActivePov={isActivePov}
-                        onToggle={() => onToggleSeat(seatId)}
-                        onHover={() => onHoverSeat(seatId)}
-                      />
-                    );
-                  })}
-                </div>
-
-                {/* Right Row Label */}
-                <span className="w-5 text-center text-xs font-bold text-slate-500">{row}</span>
+                <span className="w-5 text-center text-xs font-bold text-slate-400">{row}</span>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Status Footer Legend */}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-5 border-t border-slate-800/80 pt-4 text-xs text-slate-400">
-        <span className="inline-flex items-center gap-2">
-          <span className="h-4 w-4 rounded border border-emerald-400/50 bg-emerald-500/20" />
-          Available
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-4 w-4 rounded bg-amber-400 shadow-sm shadow-amber-400/50" />
-          Selected Seat
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded border-2 border-cyan-300 bg-cyan-500/20">
-            <Eye className="h-2.5 w-2.5 text-cyan-300" />
-          </span>
-          Active 3D POV Camera
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-4 w-4 rounded border border-slate-800 bg-slate-800/80 opacity-50" />
-          Occupied
-        </span>
+      {/* Tier & Status Legend */}
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-t border-slate-800 pt-4 text-xs text-slate-300">
+        <div className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-slate-600 bg-slate-800" />
+          <span>Standard ($12)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-indigo-500/50 bg-indigo-950" />
+          <span>Executive ($16)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t border border-amber-500/50 bg-amber-950" />
+          <span>VIP Recliner ($22)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t bg-emerald-500" />
+          <span>Selected</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded-t bg-slate-900 opacity-50 border border-slate-800" />
+          <span>Booked</span>
+        </div>
       </div>
     </div>
-  );
-}
-
-function SeatButton({
-  seatId,
-  col,
-  tier,
-  isOccupied,
-  isSelected,
-  isActivePov,
-  onToggle,
-  onHover,
-}) {
-  let stateClass = tier.colorClass;
-  if (isOccupied) {
-    stateClass =
-      'cursor-not-allowed border-slate-800 bg-slate-800/60 text-slate-600 opacity-45';
-  } else if (isSelected) {
-    stateClass =
-      'border-amber-300 bg-amber-400 text-slate-950 font-extrabold shadow-md shadow-amber-500/30 scale-105';
-  }
-
-  return (
-    <button
-      type="button"
-      disabled={isOccupied}
-      onClick={onToggle}
-      onMouseEnter={() => {
-        if (!isOccupied) onHover();
-      }}
-      title={
-        isOccupied
-          ? `${seatId} — Occupied`
-          : `${seatId} • ${tier.label} ($${tier.price}) — Click to select & preview POV`
-      }
-      className={`relative flex h-7 w-7 items-center justify-center rounded-t-lg border text-[11px] font-semibold transition-all duration-150 sm:h-8 sm:w-8 ${stateClass} ${
-        isActivePov && !isOccupied
-          ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-slate-950'
-          : ''
-      }`}
-    >
-      {col}
-    </button>
   );
 }

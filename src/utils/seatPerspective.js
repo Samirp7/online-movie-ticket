@@ -1,104 +1,118 @@
-import { ROWS, COLS, getTierForRow } from '../data/mockCinemaData';
+export const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+export const COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-/**
- * Computes realistic 3D first-person viewing geometry from any auditorium seat
- * toward the curved cinema screen.
- */
-export function calculateSeatPerspective(seatId) {
-  if (!seatId || seatId.length < 2) {
-    return calculateSeatPerspective('E6');
+export function getSeatTier(row) {
+  if (['G', 'H'].includes(row)) {
+    return { name: 'VIP Recliner', price: 22, badge: 'VIP', color: 'amber' };
   }
+  if (['D', 'E', 'F'].includes(row)) {
+    return { name: 'Executive Plus', price: 16, badge: 'EXEC', color: 'indigo' };
+  }
+  return { name: 'Standard', price: 12, badge: 'STD', color: 'slate' };
+}
 
-  const rowLetter = seatId[0].toUpperCase();
-  const colNumber = parseInt(seatId.slice(1), 10) || 6;
+export function calculateSeatPerspective(seatId = 'E6') {
+  const match = String(seatId).match(/^([A-H])(\d+)$/i);
+  const rowLetter = match ? match[1].toUpperCase() : 'E';
+  const colNumber = match ? Math.min(12, Math.max(1, parseInt(match[2], 10))) : 6;
 
-  const rowIndex = Math.max(0, ROWS.indexOf(rowLetter)); // 0 (Front A) -> 8 (Back I)
-  const colIndex = Math.max(0, Math.min(COLS.length - 1, colNumber - 1)); // 0 (Left 1) -> 11 (Right 12)
+  const rowIndex = Math.max(0, ROWS.indexOf(rowLetter)); // 0 (front) -> 7 (back)
+  const centerCol = 6.5;
+  const colOffset = colNumber - centerCol; // -5.5 (far left) -> +5.5 (far right)
 
-  const totalRows = ROWS.length;
-  const centerCol = (COLS.length - 1) / 2; // 5.5 (between col 6 and 7)
+  // Physical distance & angles
+  const distanceMeters = +(5.5 + rowIndex * 2.15).toFixed(1);
+  const horizontalAngle = +(colOffset * 5.2).toFixed(1); // degrees off-center
+  const neckTiltDeg = +(Math.max(0, 26 - rowIndex * 3.4)).toFixed(1);
 
-  // Normalized coordinates:
-  // rowNorm: 0.0 (Row A, closest to screen) -> 1.0 (Row I, back VIP)
-  const rowNorm = rowIndex / (totalRows - 1);
-  // colNorm: -1.0 (Far Left Col 1) -> 0.0 (Dead Center) -> +1.0 (Far Right Col 12)
-  const colNorm = (colIndex - centerCol) / centerCol;
+  // 3D CSS Camera Transforms
+  const rotateY = +(-colOffset * 3.8).toFixed(2); // turns screen perspective toward viewer
+  const rotateX = +(Math.max(-4, 14 - rowIndex * 2.2)).toFixed(2); // tilts screen upward for front rows
+  const scale = +(1.34 - rowIndex * 0.068).toFixed(3); // closer rows fill more field of view
+  const translateX = +(-colOffset * 18).toFixed(1);
+  const translateY = +(18 - rowIndex * 4.5).toFixed(1);
 
-  // Physical auditorium distance in meters (6.5m in Row A to 21.5m in Row I)
-  const distanceMeters = +(6.5 + rowNorm * 15.0).toFixed(1);
+  // Immersion & Sightline Score (0 - 100)
+  const rowIdealPenalty = Math.abs(rowIndex - 4.5) * 4.2; // Row E/F is optical sweet spot
+  const centerPenalty = Math.abs(colOffset) * 3.6;
+  const immersionScore = Math.max(54, Math.min(99, Math.round(99 - rowIdealPenalty - centerPenalty)));
 
-  // Horizontal viewing azimuth angle in degrees (-34 deg left to +34 deg right)
-  const horizontalAngleDeg = Math.round(colNorm * 34);
-
-  // Vertical neck tilt angle (+32 deg looking up in Row A, ~0 deg eye-level in Row E, -11 deg looking slightly down in Row I)
-  const verticalTiltDeg = Math.round(32 * Math.pow(1 - rowNorm, 1.35) - 11 * Math.pow(rowNorm, 1.4));
-
-  // Visual scale of the screen in the POV viewport (1.36x in front row -> 0.68x in back row)
-  const screenScale = +(1.36 - rowNorm * 0.68).toFixed(3);
-
-  // 3D CSS perspective rotations & shifts
-  // Sitting on the left (colNorm < 0) means looking right toward center -> positive rotateY & right shift
-  const rotateYDeg = +(-colNorm * 22).toFixed(2);
-  const rotateXDeg = +(verticalTiltDeg * 0.42).toFixed(2);
-  const panXPercent = +(-colNorm * 18).toFixed(2);
-  const panYPercent = +(-verticalTiltDeg * 0.55).toFixed(2);
-
-  // Number of tiered stadium seat rows visible in front of the viewer (0 in Row A, up to 8 in Row I)
-  const rowsAhead = rowIndex;
-
-  // Sightline comfort score (0-100)
-  const rowPenalty = Math.abs(rowNorm - 0.54) * 42;
-  const colPenalty = Math.abs(colNorm) * 24;
-  const sightlineScore = Math.max(62, Math.min(99, Math.round(100 - rowPenalty - colPenalty)));
-
-  let sightlineBadge = 'Great View';
-  let badgeTone = 'emerald';
-  if (sightlineScore >= 92) {
-    sightlineBadge = 'Director Sweet Spot';
-    badgeTone = 'emerald';
+  let verdictLabel = 'Balanced View';
+  let verdictTone = 'emerald';
+  if (immersionScore >= 92) {
+    verdictLabel = 'Director’s Sweet Spot';
+    verdictTone = 'emerald';
   } else if (rowIndex <= 1) {
-    sightlineBadge = 'Ultra-Close Immersive';
-    badgeTone = 'sky';
-  } else if (rowIndex >= 7 && Math.abs(colNorm) <= 0.45) {
-    sightlineBadge = 'VIP Elevated Panorama';
-    badgeTone = 'amber';
-  } else if (Math.abs(colNorm) > 0.65) {
-    sightlineBadge = 'Side Angle Perspective';
-    badgeTone = 'amber';
+    verdictLabel = 'Ultra-Close IMAX Fill';
+    verdictTone = 'amber';
+  } else if (Math.abs(colOffset) >= 4) {
+    verdictLabel = 'Angled Side Perspective';
+    verdictTone = 'sky';
+  } else if (rowIndex >= 6) {
+    verdictLabel = 'VIP Panoramic Lounge';
+    verdictTone = 'purple';
   }
 
-  const tier = getTierForRow(rowLetter);
+  const audioBalance =
+    Math.abs(colOffset) <= 1.5
+      ? 'Dolby Center-Locked'
+      : colOffset < 0
+      ? `Left Channel +${Math.round(Math.abs(colOffset) * 4)}%`
+      : `Right Channel +${Math.round(Math.abs(colOffset) * 4)}%`;
 
   return {
     seatId: `${rowLetter}${colNumber}`,
     rowLetter,
     colNumber,
     rowIndex,
-    colIndex,
-    rowNorm,
-    colNorm,
-    tier,
+    colOffset,
     distanceMeters,
-    horizontalAngleDeg,
-    verticalTiltDeg,
-    screenScale,
-    rotateYDeg,
-    rotateXDeg,
-    panXPercent,
-    panYPercent,
-    rowsAhead,
-    sightlineScore,
-    sightlineBadge,
-    badgeTone,
+    horizontalAngle,
+    neckTiltDeg,
+    rotateX,
+    rotateY,
+    scale,
+    translateX,
+    translateY,
+    immersionScore,
+    verdictLabel,
+    verdictTone,
+    audioBalance,
+    tier: getSeatTier(rowLetter),
   };
 }
 
-export function stepSeatId(currentSeatId, dRow, dCol) {
-  const rowLetter = currentSeatId?.[0]?.toUpperCase() || 'E';
-  const colNumber = parseInt(currentSeatId?.slice(1), 10) || 6;
+// Smart AI-style finder: picks the highest-scoring contiguous block of seats
+export function findBestContiguousSeats(occupiedSeats = [], partySize = 2) {
+  const occupied = new Set(occupiedSeats);
+  let bestGroup = [];
+  let bestAvgScore = -1;
 
-  const nextRowIdx = Math.max(0, Math.min(ROWS.length - 1, ROWS.indexOf(rowLetter) + dRow));
-  const nextColNum = Math.max(1, Math.min(COLS.length, colNumber + dCol));
+  for (const row of ROWS) {
+    for (let startIdx = 0; startIdx <= COLS.length - partySize; startIdx++) {
+      const candidate = [];
+      let totalScore = 0;
+      let blocked = false;
 
-  return `${ROWS[nextRowIdx]}${nextColNum}`;
+      for (let k = 0; k < partySize; k++) {
+        const id = `${row}${COLS[startIdx + k]}`;
+        if (occupied.has(id)) {
+          blocked = true;
+          break;
+        }
+        candidate.push(id);
+        totalScore += calculateSeatPerspective(id).immersionScore;
+      }
+
+      if (!blocked) {
+        const avg = totalScore / partySize;
+        if (avg > bestAvgScore) {
+          bestAvgScore = avg;
+          bestGroup = candidate;
+        }
+      }
+    }
+  }
+
+  return bestGroup;
 }
