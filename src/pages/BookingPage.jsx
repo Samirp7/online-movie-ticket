@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
 import * as cinemaData from '../data/mockCinemaData';
 import SeatMap from '../components/SeatMap';
 import SeatPovViewport from '../components/SeatPovViewport';
@@ -9,13 +8,17 @@ import { calculateSeatPerspective, getSeatTier } from '../utils/seatPerspective'
 const SHOWTIMES = ['1:30 PM', '4:45 PM', '7:30 PM (IMAX)', '10:15 PM'];
 const STORAGE_KEY = 'emovieticket_bookings_v1';
 
-export default function BookingPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-
+export default function BookingPage({
+  movie: propMovie,
+  selectedMovie,
+  onBack,
+  onNavigate,
+  onBookingConfirmed,
+}) {
   const moviesList = cinemaData.MOVIES || cinemaData.movies || cinemaData.default || [];
   const movie =
-    moviesList.find((m) => String(m.id) === String(id)) ||
+    propMovie ||
+    selectedMovie ||
     moviesList[0] || {
       id: '1',
       title: 'Interstellar: IMAX Re-Release',
@@ -36,7 +39,6 @@ export default function BookingPage() {
     }
   });
 
-  // Combine default occupied seats with user's previously booked seats for this movie/showtime
   const occupiedSeats = useMemo(() => {
     const baseOccupied = ['B5', 'B6', 'C7', 'D4', 'D5', 'E1', 'E2', 'F8', 'F9', 'G6'];
     const userBooked = savedBookings
@@ -45,7 +47,6 @@ export default function BookingPage() {
     return Array.from(new Set([...baseOccupied, ...userBooked]));
   }, [savedBookings, movie.id, selectedShowtime]);
 
-  // Countdown timer when seats are selected
   useEffect(() => {
     if (selectedSeats.length === 0) return;
     const timer = setInterval(() => {
@@ -72,8 +73,7 @@ export default function BookingPage() {
     setSelectedSeats(seats);
   };
 
-  const activePovSeat =
-    hoveredSeat || selectedSeats[selectedSeats.length - 1] || 'E6';
+  const activePovSeat = hoveredSeat || selectedSeats[selectedSeats.length - 1] || 'E6';
 
   const totalPrice = selectedSeats.reduce(
     (sum, seat) => sum + getSeatTier(seat[0]).price,
@@ -114,6 +114,16 @@ export default function BookingPage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     setConfirmedBooking(newBooking);
     setSelectedSeats([]);
+    if (onBookingConfirmed) onBookingConfirmed(newBooking);
+  };
+
+  const handleGoToBookings = () => {
+    setConfirmedBooking(null);
+    if (typeof onNavigate === 'function') {
+      onNavigate('my-bookings');
+    } else if (typeof onBack === 'function') {
+      onBack();
+    }
   };
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -124,9 +134,18 @@ export default function BookingPage() {
       {/* Movie & Showtime Bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
         <div>
-          <span className="text-xs font-bold tracking-wider text-indigo-400 uppercase">
+          {(onBack || onNavigate) && (
+            <button
+              type="button"
+              onClick={() => (onBack ? onBack() : onNavigate('home'))}
+              className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white transition"
+            >
+              ← Back to Movies
+            </button>
+          )}
+          <div className="block text-xs font-bold tracking-wider text-indigo-400 uppercase">
             {movie.genre || 'Now Showing'} • {movie.duration || '2h 15m'}
-          </span>
+          </div>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold">{movie.title}</h1>
         </div>
 
@@ -175,7 +194,8 @@ export default function BookingPage() {
 
             {selectedSeats.length === 0 ? (
               <p className="mt-3 text-sm text-slate-400">
-                Select seats on the map or click <strong className="text-indigo-300">Auto-Pick Best Seats</strong> to lock your spots.
+                Select seats on the map or click{' '}
+                <strong className="text-indigo-300">Auto-Pick Best Seats</strong> to lock your spots.
               </p>
             ) : (
               <div className="mt-4 space-y-3">
@@ -231,10 +251,7 @@ export default function BookingPage() {
       <TicketModal
         booking={confirmedBooking}
         onClose={() => setConfirmedBooking(null)}
-        onGoToBookings={() => {
-          setConfirmedBooking(null);
-          navigate('/my-bookings');
-        }}
+        onGoToBookings={handleGoToBookings}
       />
     </div>
   );

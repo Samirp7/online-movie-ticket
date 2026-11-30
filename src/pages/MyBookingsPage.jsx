@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import TicketModal from '../components/TicketModal';
 
 const STORAGE_KEY = 'emovieticket_bookings_v1';
 
-export default function MyBookingsPage() {
+export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
   const [bookings, setBookings] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -14,6 +13,18 @@ export default function MyBookingsPage() {
     }
   });
   const [activeTicket, setActiveTicket] = useState(null);
+
+  const handleGoHome = () => {
+    if (typeof onBrowseMovies === 'function') {
+      onBrowseMovies();
+    } else if (typeof onNavigate === 'function') {
+      onNavigate('home');
+    } else if (typeof onBack === 'function') {
+      onBack();
+    } else {
+      window.location.assign('/');
+    }
+  };
 
   const handleClearHistory = () => {
     localStorage.removeItem(STORAGE_KEY);
@@ -40,12 +51,13 @@ export default function MyBookingsPage() {
               Clear History
             </button>
           )}
-          <Link
-            to="/"
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition"
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition cursor-pointer"
           >
             + Book Another Movie
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -55,12 +67,13 @@ export default function MyBookingsPage() {
           <p className="mt-1 text-sm text-slate-400">
             Pick a movie, test your 3D seat angle, and generate your first scannable QR pass.
           </p>
-          <Link
-            to="/"
-            className="mt-5 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500"
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="mt-5 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 cursor-pointer"
           >
             Browse Movies
-          </Link>
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -92,7 +105,7 @@ export default function MyBookingsPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTicket(item)}
-                    className="mt-2 inline-block rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-600 transition"
+                    className="mt-2 inline-block rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-600 transition cursor-pointer"
                   >
                     Open Full QR Pass
                   </button>
