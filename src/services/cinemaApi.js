@@ -7,7 +7,7 @@ import {
   buildPosterDataUri,
 } from '../data/mockCinemaData';
 
-const LIVE_CACHE_KEY = 'emovieticket_forever_live_v2';
+const LIVE_CACHE_KEY = 'emovieticket_forever_live_v3';
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
 function mapTmdbMovie(item, isUpcoming = false) {

@@ -75,16 +75,18 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
 
       {/* Hero Spotlight Banner */}
       {featured && (
-        <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
+        <div className="relative h-80 sm:h-96 overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
           <img
             src={featured.backdrop || featured.poster}
             alt={featured.title}
             onError={(e) => {
-              e.currentTarget.src = buildPosterDataUri(featured.title, featured.genre);
+              e.currentTarget.onerror = null;
+              e.currentTarget.src =
+                featured.fallbackPoster || buildPosterDataUri(featured.title, featured.genre);
             }}
-            className="h-72 sm:h-88 w-full object-cover opacity-45"
+            className="block h-full w-full object-cover opacity-65"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
 
           <div className="absolute bottom-0 inset-x-0 p-6 sm:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
             <div className="max-w-2xl">
@@ -102,7 +104,7 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 {featured.title}
               </h1>
-              <p className="mt-2 line-clamp-2 text-sm text-slate-300">{featured.description}</p>
+              <p className="mt-2 line-clamp-2 text-sm text-slate-200">{featured.description}</p>
             </div>
 
             <button
@@ -159,18 +161,19 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
             onClick={() => handleChooseMovie(movie)}
             className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80 shadow-lg hover:border-indigo-500/60 hover:-translate-y-1 transition-all duration-200 flex flex-col"
           >
-            <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
+            <div className="relative h-80 w-full overflow-hidden bg-slate-950">
               <img
                 src={movie.poster}
                 alt={movie.title}
                 onError={(e) => {
-                  e.currentTarget.src = buildPosterDataUri(
-                    movie.title,
-                    `${movie.language} • ${movie.genre}`
-                  );
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src =
+                    movie.fallbackPoster ||
+                    buildPosterDataUri(movie.title, `${movie.language} • ${movie.genre}`);
                 }}
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                className="block h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
+              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/90 to-transparent" />
               <div className="absolute top-3 left-3 flex gap-1.5">
                 <span className="rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-sm">
                   {movie.language}
@@ -216,14 +219,16 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
               key={item.id}
               className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60"
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-950">
+              <div className="relative h-48 w-full overflow-hidden bg-slate-950">
                 <img
                   src={item.backdrop || item.poster}
                   alt={item.title}
                   onError={(e) => {
-                    e.currentTarget.src = buildPosterDataUri(item.title, item.releaseDate);
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src =
+                      item.fallbackPoster || buildPosterDataUri(item.title, item.releaseDate);
                   }}
-                  className="h-full w-full object-cover"
+                  className="block h-full w-full object-cover"
                 />
                 <span className="absolute top-2.5 left-2.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
                   {item.releaseDate}
