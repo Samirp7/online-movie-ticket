@@ -1,150 +1,244 @@
-import React, { useState } from 'react';
-import { Sparkles, Eye, Play, CalendarDays } from 'lucide-react';
-import MovieCard, { MoviePosterArt } from '../components/MovieCard';
+import React, { useState, useEffect } from 'react';
+import { MOVIES, COMING_SOON, buildPosterDataUri } from '../data/mockCinemaData';
+import { syncLiveNepalFeed } from '../services/cinemaApi';
 
-const GENRES = ['All', 'Sci-Fi', 'Cyberpunk', 'Thriller', 'Action', 'Drama', 'Animation'];
+export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
+  const [movies, setMovies] = useState(MOVIES);
+  const [comingSoon, setComingSoon] = useState(COMING_SOON);
+  const [languageFilter, setLanguageFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedLabel, setLastSyncedLabel] = useState('Live Nepal Multiplex Feed');
 
-export default function HomePage({
-  nowShowing,
-  comingSoon,
-  searchQuery,
-  onSelectMovie,
-}) {
-  const [selectedGenre, setSelectedGenre] = useState('All');
-  const [notifiedIds, setNotifiedIds] = useState([]);
-
-  const featuredMovie = nowShowing.find((m) => m.featured) || nowShowing[0];
-
-  const filteredMovies = nowShowing.filter((movie) => {
-    const matchesGenre = selectedGenre === 'All' || movie.genre === selectedGenre;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      movie.title.toLowerCase().includes(q) ||
-      movie.genre.toLowerCase().includes(q) ||
-      movie.director.toLowerCase().includes(q);
-    return matchesGenre && matchesQuery;
-  });
-
-  const handleToggleNotify = (id) => {
-    setNotifiedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const handleSync = async (force = false) => {
+    setIsSyncing(true);
+    const feed = await syncLiveNepalFeed(force);
+    setMovies(feed.movies);
+    setComingSoon(feed.comingSoon);
+    const timeStr = new Date(feed.syncedAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setLastSyncedLabel(`Synced with Nepal Cinemas • ${timeStr}`);
+    setIsSyncing(false);
   };
 
+  useEffect(() => {
+    handleSync(false);
+  }, []);
+
+  const handleChooseMovie = (movie) => {
+    if (typeof onBookMovie === 'function') {
+      onBookMovie(movie);
+    } else if (typeof onSelectMovie === 'function') {
+      onSelectMovie(movie);
+    } else if (typeof onNavigate === 'function') {
+      onNavigate('booking', movie);
+    }
+  };
+
+  const filteredMovies = movies.filter((m) => {
+    const matchesLang =
+      languageFilter === 'All' ||
+      m.language.toLowerCase().includes(languageFilter.toLowerCase());
+    const matchesSearch =
+      m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      m.genre.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesLang && matchesSearch;
+  });
+
+  const featured = filteredMovies[0] || movies[0];
+
   return (
-    <main className="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6">
-      {/* Hero Showcase */}
-      {featuredMovie && !searchQuery && (
-        <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl sm:p-10">
-          <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1 text-xs font-semibold text-cyan-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                Interactive First-Person Seat-to-Screen Preview
-              </div>
-
-              <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl">
-                {featuredMovie.title}
-              </h1>
-
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                {featuredMovie.synopsis}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                <span className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 font-semibold text-slate-200">
-                  {featuredMovie.genre}
-                </span>
-                <span>{featuredMovie.duration}</span>
-                <span>•</span>
-                <span>{featuredMovie.language}</span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onSelectMovie(featuredMovie)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/25 transition hover:from-amber-400 hover:to-orange-400"
-                >
-                  <Eye className="h-4 w-4" />
-                  Book Tickets & Test Seat View
-                </button>
-              </div>
-            </div>
-
-            <div className="mx-auto w-52 overflow-hidden rounded-2xl border border-slate-700/80 shadow-2xl sm:w-60 lg:col-span-4">
-              <MoviePosterArt movie={featuredMovie} />
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Now Showing Section */}
-      <section className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <Play className="h-5 w-5 fill-amber-400 text-amber-400" />
-            <h2 className="text-xl font-extrabold text-white sm:text-2xl">Now Showing</h2>
-          </div>
-
-          {/* Genre Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {GENRES.map((genre) => (
-              <button
-                key={genre}
-                type="button"
-                onClick={() => setSelectedGenre(genre)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedGenre === genre
-                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                    : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
-                }`}
-              >
-                {genre}
-              </button>
-            ))}
-          </div>
+    <div className="mx-auto max-w-7xl px-4 py-8 text-white space-y-10">
+      {/* Live Nepal Cinema Status Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400" />
+          <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
+            {lastSyncedLabel}
+          </span>
+          <span className="hidden sm:inline text-xs text-slate-400">
+            (QFX • FCube • Big Movies • INI • One Cinemas)
+          </span>
         </div>
 
-        {filteredMovies.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 py-14 text-center">
-            <p className="text-sm text-slate-400">No movies matched your filter criteria.</p>
+        <button
+          type="button"
+          onClick={() => handleSync(true)}
+          disabled={isSyncing}
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
+        >
+          {isSyncing ? 'Syncing Shows...' : '↻ Sync Live Shows'}
+        </button>
+      </div>
+
+      {/* Hero Spotlight Banner */}
+      {featured && (
+        <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
+          <img
+            src={featured.backdrop || featured.poster}
+            alt={featured.title}
+            onError={(e) => {
+              e.currentTarget.src = buildPosterDataUri(featured.title, featured.genre);
+            }}
+            className="h-72 sm:h-88 w-full object-cover opacity-45"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent" />
+
+          <div className="absolute bottom-0 inset-x-0 p-6 sm:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="rounded-full bg-indigo-600 px-3 py-0.5 text-[11px] font-extrabold uppercase">
+                  {featured.releaseDate}
+                </span>
+                <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200">
+                  {featured.language} • {featured.duration}
+                </span>
+                <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                  ★ {featured.score}
+                </span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                {featured.title}
+              </h1>
+              <p className="mt-2 line-clamp-2 text-sm text-slate-300">{featured.description}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleChooseMovie(featured)}
+              className="shrink-0 rounded-2xl bg-indigo-600 px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-indigo-600/35 hover:bg-indigo-500 transition cursor-pointer"
+            >
+              Book Tickets & 3D View →
+            </button>
           </div>
-        ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredMovies.map((movie) => (
-              <MovieCard
-                key={movie.id}
-                movie={movie}
-                onSelectMovie={onSelectMovie}
+        </div>
+      )}
+
+      {/* Search & Language Filter Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold">Now Showing in Nepal</h2>
+          <p className="text-xs text-slate-400">
+            Select any movie to preview 3D hall seats across Kathmandu, Pokhara & Chitwan
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search movie or genre..."
+            className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
+          />
+
+          {['All', 'Nepali', 'Hindi', 'English'].map((lang) => (
+            <button
+              key={lang}
+              type="button"
+              onClick={() => setLanguageFilter(lang)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                languageFilter === lang
+                  ? 'bg-indigo-600 text-white'
+                  : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              {lang}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Now Showing Movie Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {filteredMovies.map((movie) => (
+          <div
+            key={movie.id}
+            onClick={() => handleChooseMovie(movie)}
+            className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80 shadow-lg hover:border-indigo-500/60 hover:-translate-y-1 transition-all duration-200 flex flex-col"
+          >
+            <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
+              <img
+                src={movie.poster}
+                alt={movie.title}
+                onError={(e) => {
+                  e.currentTarget.src = buildPosterDataUri(
+                    movie.title,
+                    `${movie.language} • ${movie.genre}`
+                  );
+                }}
+                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
-            ))}
+              <div className="absolute top-3 left-3 flex gap-1.5">
+                <span className="rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-sm">
+                  {movie.language}
+                </span>
+                {movie.isNewRelease && (
+                  <span className="rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-extrabold text-white uppercase">
+                    New
+                  </span>
+                )}
+              </div>
+              <span className="absolute bottom-3 right-3 rounded-lg bg-black/80 px-2 py-1 text-xs font-bold text-amber-300">
+                ★ {movie.score}
+              </span>
+            </div>
+
+            <div className="flex flex-1 flex-col justify-between p-4">
+              <div>
+                <h3 className="text-base font-extrabold text-white group-hover:text-indigo-300 transition">
+                  {movie.title}
+                </h3>
+                <p className="mt-1 text-xs text-slate-400">
+                  {movie.genre} • {movie.duration}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="mt-4 w-full rounded-xl bg-indigo-600/90 py-2.5 text-xs font-extrabold text-white group-hover:bg-indigo-500 transition"
+              >
+                Select Hall & 3D Seat
+              </button>
+            </div>
           </div>
-        )}
-      </section>
+        ))}
+      </div>
 
       {/* Coming Soon Section */}
-      {!searchQuery && comingSoon.length > 0 && (
-        <section className="space-y-6 border-t border-slate-800/80 pt-10">
-          <div className="flex items-center gap-2.5">
-            <CalendarDays className="h-5 w-5 text-sky-400" />
-            <h2 className="text-xl font-extrabold text-white sm:text-2xl">Coming Soon</h2>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {comingSoon.map((movie) => (
-              <MovieCard
-                key={movie.id}
-                movie={movie}
-                isComingSoon
-                isNotified={notifiedIds.includes(movie.id)}
-                onToggleNotify={handleToggleNotify}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-    </main>
+      <div className="space-y-4 pt-4 border-t border-slate-800/80">
+        <h2 className="text-xl font-extrabold">Upcoming Releases in Nepal</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {comingSoon.map((item) => (
+            <div
+              key={item.id}
+              className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60"
+            >
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-950">
+                <img
+                  src={item.backdrop || item.poster}
+                  alt={item.title}
+                  onError={(e) => {
+                    e.currentTarget.src = buildPosterDataUri(item.title, item.releaseDate);
+                  }}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute top-2.5 left-2.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                  {item.releaseDate}
+                </span>
+              </div>
+              <div className="p-4">
+                <h3 className="text-sm font-extrabold text-white">{item.title}</h3>
+                <p className="mt-1 text-xs text-slate-400">
+                  {item.language} • {item.genre}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

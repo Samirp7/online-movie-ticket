@@ -8,19 +8,6 @@ import { calculateSeatPerspective, getSeatTier } from '../utils/seatPerspective'
 const SHOWTIMES = ['11:30 AM (Morning)', '2:45 PM', '6:15 PM', '9:15 PM (Night)'];
 const STORAGE_KEY = 'emovieticket_bookings_v1';
 
-// Generates realistic occupied seats per cinema + hall + showtime
-function getBaseOccupiedSeats(keyString) {
-  const pool = [
-    'B4', 'B5', 'C6', 'C7', 'D4', 'D5', 'D8', 'E3', 'E4', 'E9', 'E10',
-    'F5', 'F6', 'F7', 'G4', 'G5', 'G8', 'H6', 'H7',
-  ];
-  let hash = 0;
-  for (let i = 0; i < keyString.length; i++) {
-    hash = (hash * 31 + keyString.charCodeAt(i)) % 997;
-  }
-  return pool.filter((_, idx) => (hash + idx * 7) % 3 === 0);
-}
-
 export default function BookingPage({
   movie: propMovie,
   selectedMovie,
@@ -36,10 +23,10 @@ export default function BookingPage({
     propMovie ||
     selectedMovie ||
     moviesList[0] || {
-      id: '1',
-      title: 'Purna Bahadur Ko Sarangi',
-      genre: 'Drama / Musical',
-      duration: '2h 32m',
+      id: 'np-1',
+      title: 'Ka Kaa Ki Kii',
+      genre: 'Comedy / Social Drama',
+      duration: '2h 29m',
     };
 
   const [selectedCity, setSelectedCity] = useState('All Cities');
@@ -71,7 +58,6 @@ export default function BookingPage({
     }
   });
 
-  // Sync hall when switching cinema
   useEffect(() => {
     if (activeCinema?.halls?.length && !activeCinema.halls.includes(selectedHall)) {
       setSelectedHall(activeCinema.halls[0]);
@@ -80,8 +66,12 @@ export default function BookingPage({
   }, [activeCinema, selectedHall]);
 
   const occupiedSeats = useMemo(() => {
-    const seedKey = `${movie.id}-${activeCinema?.id}-${selectedHall}-${selectedShowtime}`;
-    const baseOccupied = getBaseOccupiedSeats(seedKey);
+    const baseOccupied = cinemaData.getSeededOccupiedSeats(
+      movie.id,
+      activeCinema?.id,
+      selectedHall,
+      selectedShowtime
+    );
     const userBooked = savedBookings
       .filter(
         (b) =>
@@ -211,7 +201,6 @@ export default function BookingPage({
 
       {/* Nepal City, Cinema Hall & Showtime Selector */}
       <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 space-y-4">
-        {/* City Filter Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
             1. Choose City & Nepal Multiplex
@@ -278,7 +267,7 @@ export default function BookingPage({
           })}
         </div>
 
-        {/* Screen / Auditorium & Showtime Bar */}
+        {/* Screen & Showtime Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-400 uppercase mr-1">Screen:</span>
@@ -330,6 +319,7 @@ export default function BookingPage({
           <SeatPovViewport
             activeSeat={activePovSeat}
             movieTitle={movie.title}
+            moviePoster={movie.backdrop || movie.poster}
             cinemaName={activeCinema?.name}
             hallName={selectedHall}
             isHoveredPreview={Boolean(hoveredSeat)}

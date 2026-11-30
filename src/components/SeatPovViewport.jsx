@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { calculateSeatPerspective } from '../utils/seatPerspective';
+import { buildPosterDataUri } from '../data/mockCinemaData';
 
 export default function SeatPovViewport({
   activeSeat = 'E6',
   movieTitle = 'FEATURE PRESENTATION',
+  moviePoster = '',
   cinemaName = 'QFX Cinemas — Labim Mall',
   hallName = 'Audi 1 (Dolby Atmos)',
   isHoveredPreview = false,
@@ -12,6 +14,7 @@ export default function SeatPovViewport({
   const [curvedScreen, setCurvedScreen] = useState(true);
 
   const pov = calculateSeatPerspective(activeSeat);
+  const screenArt = moviePoster || buildPosterDataUri(movieTitle, cinemaName);
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -24,7 +27,6 @@ export default function SeatPovViewport({
   };
 
   const resetLook = () => setLookOffset({ x: 0, y: 0 });
-
   const frontRowCount = Math.min(7, pov.rowIndex);
 
   return (
@@ -116,14 +118,23 @@ export default function SeatPovViewport({
             style={{ transform: 'rotateX(-65deg)' }}
           />
 
-          {/* Main Cinema Screen */}
+          {/* Main Cinema Screen with Live Movie Artwork */}
           <div
-            className={`relative z-10 flex h-36 w-64 sm:h-40 sm:w-76 flex-col items-center justify-between overflow-hidden border-2 border-indigo-300/60 bg-slate-950 p-3 shadow-[0_0_45px_rgba(99,102,241,0.45)] transition-all duration-300 ${
+            className={`relative z-10 flex h-36 w-64 sm:h-40 sm:w-76 flex-col items-center justify-between overflow-hidden border-2 border-indigo-300/60 bg-slate-950 p-3 shadow-[0_0_45px_rgba(99,102,241,0.5)] transition-all duration-300 ${
               curvedScreen ? 'rounded-[22px]' : 'rounded-md'
             }`}
           >
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-600/35 via-sky-900/25 to-slate-950 animate-pulse" />
-            <div className="relative z-10 flex w-full items-center justify-between gap-2 text-[9px] font-mono tracking-wider text-indigo-200/85 uppercase">
+            <img
+              src={screenArt}
+              alt={movieTitle}
+              onError={(e) => {
+                e.currentTarget.src = buildPosterDataUri(movieTitle, cinemaName);
+              }}
+              className="absolute inset-0 h-full w-full object-cover opacity-55 scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/80" />
+
+            <div className="relative z-10 flex w-full items-center justify-between gap-2 text-[9px] font-mono tracking-wider text-indigo-200 uppercase">
               <span className="truncate">{cinemaName}</span>
               <span className="shrink-0">{hallName}</span>
             </div>
@@ -137,7 +148,7 @@ export default function SeatPovViewport({
               </h4>
             </div>
 
-            <div className="relative z-10 flex w-full items-center justify-between text-[9px] text-slate-300/85">
+            <div className="relative z-10 flex w-full items-center justify-between text-[9px] text-slate-200">
               <span>{pov.audioBalance}</span>
               <span>{pov.distanceMeters}m from screen</span>
             </div>

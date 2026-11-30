@@ -4,7 +4,12 @@ import TicketModal from '../components/TicketModal';
 
 const STORAGE_KEY = 'emovieticket_bookings_v1';
 
-export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
+export default function MyBookingsPage({
+  onNavigate,
+  onBrowseMovies,
+  onBack,
+  onBookingsChanged,
+}) {
   const [bookings, setBookings] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -29,6 +34,7 @@ export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
   const handleClearHistory = () => {
     localStorage.removeItem(STORAGE_KEY);
     setBookings([]);
+    if (onBookingsChanged) onBookingsChanged();
   };
 
   return (
