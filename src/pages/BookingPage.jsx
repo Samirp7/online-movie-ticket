@@ -3,7 +3,9 @@ import * as cinemaData from '../data/mockCinemaData';
 import SeatMap from '../components/SeatMap';
 import SeatPovViewport from '../components/SeatPovViewport';
 import TicketModal from '../components/TicketModal';
+import PaymentModal from '../components/PaymentModal';
 import { calculateSeatPerspective, getSeatTier } from '../utils/seatPerspective';
+import { applyBookingPoints } from '../utils/memberStore';
 
 const SHOWTIMES = ['11:30 AM (Morning)', '2:45 PM', '6:15 PM', '9:15 PM (Night)'];
 const STORAGE_KEY = 'emovieticket_bookings_v1';
@@ -11,6 +13,9 @@ const STORAGE_KEY = 'emovieticket_bookings_v1';
 export default function BookingPage({
   movie: propMovie,
   selectedMovie,
+  member,
+  onMemberUpdated,
+  onOpenAuth,
   onBack,
   onNavigate,
   onBookingConfirmed,
@@ -24,9 +29,9 @@ export default function BookingPage({
     selectedMovie ||
     moviesList[0] || {
       id: 'np-1',
-      title: 'Ka Kaa Ki Kii',
-      genre: 'Comedy / Social Drama',
-      duration: '2h 29m',
+      title: 'Godzilla Minus Zero',
+      genre: 'Action / Sci-Fi',
+      duration: '2h 20m',
     };
 
   const [selectedCity, setSelectedCity] = useState('All Cities');
@@ -35,7 +40,7 @@ export default function BookingPage({
     return cinemas.filter((c) => c.city === selectedCity);
   }, [cinemas, selectedCity]);
 
-  const [selectedCinemaId, setSelectedCinemaId] = useState(cinemas[0]?.id || 'qfx-labim');
+  const [selectedCinemaId, setSelectedCinemaId] = useState(cinemas[0]?.id || 'infinity-movies');
   const activeCinema = useMemo(
     () =>
       filteredCinemas.find((c) => c.id === selectedCinemaId) ||
@@ -49,6 +54,7 @@ export default function BookingPage({
   const [selectedSeats, setSelectedSeats] = useState(['E6', 'E7']);
   const [hoveredSeat, setHoveredSeat] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(300);
+  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [savedBookings, setSavedBookings] = useState(() => {
     try {
@@ -112,7 +118,7 @@ export default function BookingPage({
 
   const activePovSeat = hoveredSeat || selectedSeats[selectedSeats.length - 1] || 'E6';
 
-  const totalPrice = selectedSeats.reduce(
+  const subtotalPrice = selectedSeats.reduce(
     (sum, seat) => sum + getSeatTier(seat[0]).price,
     0
   );
@@ -126,8 +132,26 @@ export default function BookingPage({
       )
     : 0;
 
-  const handleConfirmBooking = () => {
-    if (selectedSeats.length === 0 || !activeCinema) return;
+  const handlePaymentSuccess = ({
+    paymentMethod,
+    customerName,
+    customerPhone,
+    pointsRedeemed,
+    finalPayable,
+  }) => {
+    let earnedPoints = 0;
+    if (member?.memberId) {
+      const rewardRes = applyBookingPoints({
+        memberId: member.memberId,
+        amountPaid: finalPayable,
+        pointsRedeemed,
+        movieTitle: movie.title,
+      });
+      earnedPoints = rewardRes.earnedPoints;
+      if (rewardRes.member && onMemberUpdated) {
+        onMemberUpdated(rewardRes.member);
+      }
+    }
 
     const newBooking = {
       bookingId: `EMT-NP-${Date.now().toString(36).toUpperCase()}`,
@@ -145,7 +169,11 @@ export default function BookingPage({
       }),
       showtime: selectedShowtime,
       seats: [...selectedSeats].sort(),
-      totalPrice,
+      totalPrice: finalPayable,
+      paymentMethod,
+      customerName,
+      customerPhone,
+      earnedPoints,
       avgImmersion,
       bookedAt: new Date().toISOString(),
     };
@@ -153,6 +181,7 @@ export default function BookingPage({
     const updated = [newBooking, ...savedBookings];
     setSavedBookings(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setIsPaymentOpen(false);
     setConfirmedBooking(newBooking);
     setSelectedSeats([]);
     if (onBookingConfirmed) onBookingConfirmed(newBooking);
@@ -179,7 +208,7 @@ export default function BookingPage({
             <button
               type="button"
               onClick={() => (onBack ? onBack() : onNavigate('home'))}
-              className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white transition"
+              className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer"
             >
               ← Back to Movies
             </button>
@@ -214,7 +243,7 @@ export default function BookingPage({
                   setSelectedCity(city);
                   setSelectedSeats([]);
                 }}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
                   selectedCity === city
                     ? 'bg-emerald-500 text-slate-950'
                     : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
@@ -279,7 +308,7 @@ export default function BookingPage({
                   setSelectedHall(hall);
                   setSelectedSeats([]);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                   selectedHall === hall
                     ? 'bg-sky-500 text-slate-950'
                     : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500'
@@ -300,7 +329,7 @@ export default function BookingPage({
                   setSelectedShowtime(time);
                   setSelectedSeats([]);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                   selectedShowtime === time
                     ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
                     : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-indigo-500'
@@ -318,8 +347,8 @@ export default function BookingPage({
         <div className="lg:col-span-6 space-y-4">
           <SeatPovViewport
             activeSeat={activePovSeat}
+            movie={movie}
             movieTitle={movie.title}
-            moviePoster={movie.backdrop || movie.poster}
             cinemaName={activeCinema?.name}
             hallName={selectedHall}
             isHoveredPreview={Boolean(hoveredSeat)}
@@ -362,19 +391,19 @@ export default function BookingPage({
                 <div className="flex items-center justify-between border-t border-slate-800 pt-3">
                   <div>
                     <span className="block text-xs text-slate-400">
-                      Total ({selectedSeats.length} {selectedSeats.length === 1 ? 'ticket' : 'tickets'})
+                      Subtotal ({selectedSeats.length} {selectedSeats.length === 1 ? 'ticket' : 'tickets'})
                     </span>
                     <span className="text-2xl font-extrabold text-white">
-                      Rs. {totalPrice.toLocaleString()}
+                      Rs. {subtotalPrice.toLocaleString()}
                     </span>
                   </div>
 
                   <button
                     type="button"
-                    onClick={handleConfirmBooking}
+                    onClick={() => setIsPaymentOpen(true)}
                     className="rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 hover:bg-emerald-400 transition cursor-pointer"
                   >
-                    Generate QR Ticket →
+                    Proceed to Pay →
                   </button>
                 </div>
               </div>
@@ -392,6 +421,23 @@ export default function BookingPage({
           />
         </div>
       </div>
+
+      {/* Nepal Payment & Points Redemption Modal */}
+      <PaymentModal
+        isOpen={isPaymentOpen}
+        onClose={() => setIsPaymentOpen(false)}
+        bookingDraft={{
+          movieTitle: movie.title,
+          seats: [...selectedSeats].sort(),
+          subtotal: subtotalPrice,
+        }}
+        member={member}
+        onOpenAuth={() => {
+          setIsPaymentOpen(false);
+          if (onOpenAuth) onOpenAuth('register');
+        }}
+        onPaymentSuccess={handlePaymentSuccess}
+      />
 
       {/* Confirmed QR Ticket Modal */}
       <TicketModal

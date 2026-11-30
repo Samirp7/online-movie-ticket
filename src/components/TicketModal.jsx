@@ -4,13 +4,15 @@ import { QRCodeSVG } from 'qrcode.react';
 export default function TicketModal({ booking, onClose, onGoToBookings }) {
   if (!booking) return null;
 
-  const cinemaName = booking.cinemaName || 'QFX Cinemas — Labim Mall';
-  const cinemaLocation = booking.cinemaLocation || 'Pulchowk, Lalitpur';
-  const auditorium = booking.auditorium || 'Audi 1 (Dolby Atmos)';
+  const cinemaName = booking.cinemaName || 'Infinity Movies';
+  const cinemaLocation = booking.cinemaLocation || 'New Baneshwor, Kathmandu';
+  const auditorium = booking.auditorium || 'Infinity Audi 1 (Dolby Atmos)';
 
   const qrPayload = JSON.stringify({
     app: 'eMovieTicket Nepal',
     ref: booking.bookingId,
+    holder: booking.customerName || 'Guest',
+    phone: booking.customerPhone || '',
     movie: booking.movieTitle,
     cinema: cinemaName,
     location: cinemaLocation,
@@ -18,27 +20,23 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
     date: booking.date,
     time: booking.showtime,
     seats: booking.seats,
-    totalNPR: booking.totalPrice,
+    paidNPR: booking.totalPrice,
+    paymentVia: booking.paymentMethod || 'ESEWA',
     verified: true,
   });
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl">
-        {/* Top Ticket Header */}
         <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 p-5 text-white">
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
-              eMovieTicket Nepal • E-Pass
+              Confirmed E-Pass • {booking.paymentMethod || 'PAID'}
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold hover:bg-black/40"
+              className="rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold hover:bg-black/40 cursor-pointer"
             >
               ✕
             </button>
@@ -52,9 +50,14 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
           </p>
         </div>
 
-        {/* Ticket Body & Perforation Divider */}
         <div className="p-6">
-          <div className="grid grid-cols-2 gap-4 text-xs">
+          {booking.earnedPoints > 0 && (
+            <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-center text-xs font-extrabold text-amber-300">
+              ★ +{booking.earnedPoints} Loyalty Points Credited to Your Account!
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3.5 text-xs">
             <div>
               <span className="block text-slate-400 uppercase">Seats</span>
               <span className="text-base font-extrabold text-emerald-400">
@@ -62,33 +65,33 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
               </span>
             </div>
             <div className="text-right">
-              <span className="block text-slate-400 uppercase">Total Paid</span>
+              <span className="block text-slate-400 uppercase">Amount Paid</span>
               <span className="text-base font-extrabold text-white">
                 Rs. {Number(booking.totalPrice || 0).toLocaleString()}
               </span>
             </div>
             <div>
+              <span className="block text-slate-400 uppercase">Ticket Holder</span>
+              <span className="font-semibold text-white">
+                {booking.customerName || 'Guest'}
+              </span>
+            </div>
+            <div className="text-right">
               <span className="block text-slate-400 uppercase">Booking Ref</span>
               <span className="font-mono font-semibold text-indigo-300">{booking.bookingId}</span>
             </div>
-            <div className="text-right">
-              <span className="block text-slate-400 uppercase">Avg Sightline</span>
-              <span className="font-semibold text-sky-300">{booking.avgImmersion || 94}%</span>
-            </div>
           </div>
 
-          {/* Perforated Cutout Line */}
-          <div className="relative my-6 border-t-2 border-dashed border-slate-700">
+          <div className="relative my-5 border-t-2 border-dashed border-slate-700">
             <span className="absolute -left-9 -top-3 h-6 w-6 rounded-full bg-black" />
             <span className="absolute -right-9 -top-3 h-6 w-6 rounded-full bg-black" />
           </div>
 
-          {/* Scannable QR Code */}
           <div className="flex flex-col items-center justify-center">
             <div className="rounded-2xl bg-white p-3.5 shadow-lg">
               <QRCodeSVG
                 value={qrPayload}
-                size={168}
+                size={164}
                 bgColor="#ffffff"
                 fgColor="#0f172a"
                 level="M"
@@ -96,17 +99,15 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
               />
             </div>
             <p className="mt-3 text-center text-xs font-medium text-slate-300">
-              Scan at {cinemaName} gate for entry
+              Scan at {cinemaName} gate for instant entry
             </p>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-500">{booking.bookingId}</p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={handlePrint}
-              className="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-white hover:bg-slate-700 transition"
+              onClick={() => window.print()}
+              className="rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-bold text-white hover:bg-slate-700 transition cursor-pointer"
             >
               Print / Save PDF
             </button>
@@ -114,7 +115,7 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
               <button
                 type="button"
                 onClick={onGoToBookings}
-                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition"
+                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition cursor-pointer"
               >
                 My Bookings →
               </button>
@@ -122,7 +123,7 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition"
+                className="rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition cursor-pointer"
               >
                 Done
               </button>

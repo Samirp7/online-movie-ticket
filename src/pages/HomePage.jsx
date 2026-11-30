@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { MOVIES, COMING_SOON, buildPosterDataUri } from '../data/mockCinemaData';
+import { MOVIES, COMING_SOON } from '../data/mockCinemaData';
 import { syncLiveNepalFeed } from '../services/cinemaApi';
+import MoviePoster from '../components/MoviePoster';
 
-export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
+export default function HomePage({ onSelectMovie, onBookMovie, onNavigate, member, onOpenAuth }) {
   const [movies, setMovies] = useState(MOVIES);
   const [comingSoon, setComingSoon] = useState(COMING_SOON);
   const [languageFilter, setLanguageFilter] = useState('All');
@@ -51,42 +52,46 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 text-white space-y-10">
-      {/* Live Nepal Cinema Status Bar */}
+      {/* Live Status & Member Promo Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <span className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400" />
           <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
             {lastSyncedLabel}
           </span>
-          <span className="hidden sm:inline text-xs text-slate-400">
-            (QFX • FCube • Big Movies • INI • One Cinemas)
+          <span className="hidden md:inline text-xs text-slate-400">
+            (Infinity Movies • QFX • Big Movies • FCube • iNi)
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleSync(true)}
-          disabled={isSyncing}
-          className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
-        >
-          {isSyncing ? 'Syncing Shows...' : '↻ Sync Live Shows'}
-        </button>
+        <div className="flex items-center gap-2">
+          {!member && onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => onOpenAuth('register')}
+              className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition cursor-pointer"
+            >
+              ★ Register Free (+100 Points)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleSync(true)}
+            disabled={isSyncing}
+            className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
+          >
+            {isSyncing ? 'Syncing...' : '↻ Refresh Posters'}
+          </button>
+        </div>
       </div>
 
       {/* Hero Spotlight Banner */}
       {featured && (
         <div className="relative h-80 sm:h-96 overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl">
-          <img
-            src={featured.backdrop || featured.poster}
-            alt={featured.title}
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src =
-                featured.fallbackPoster || buildPosterDataUri(featured.title, featured.genre);
-            }}
-            className="block h-full w-full object-cover opacity-65"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+          <div className="h-full w-full opacity-55">
+            <MoviePoster movie={featured} variant="backdrop" />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent" />
 
           <div className="absolute bottom-0 inset-x-0 p-6 sm:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
             <div className="max-w-2xl">
@@ -123,7 +128,7 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
         <div>
           <h2 className="text-2xl font-extrabold">Now Showing in Nepal</h2>
           <p className="text-xs text-slate-400">
-            Select any movie to preview 3D hall seats across Kathmandu, Pokhara & Chitwan
+            Select a movie to preview 3D seats & earn 10% loyalty points on every booking
           </p>
         </div>
 
@@ -162,16 +167,10 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
             className="group cursor-pointer overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80 shadow-lg hover:border-indigo-500/60 hover:-translate-y-1 transition-all duration-200 flex flex-col"
           >
             <div className="relative h-80 w-full overflow-hidden bg-slate-950">
-              <img
-                src={movie.poster}
-                alt={movie.title}
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src =
-                    movie.fallbackPoster ||
-                    buildPosterDataUri(movie.title, `${movie.language} • ${movie.genre}`);
-                }}
-                className="block h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+              <MoviePoster
+                movie={movie}
+                variant="poster"
+                className="group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/90 to-transparent" />
               <div className="absolute top-3 left-3 flex gap-1.5">
@@ -219,17 +218,8 @@ export default function HomePage({ onSelectMovie, onBookMovie, onNavigate }) {
               key={item.id}
               className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60"
             >
-              <div className="relative h-48 w-full overflow-hidden bg-slate-950">
-                <img
-                  src={item.backdrop || item.poster}
-                  alt={item.title}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src =
-                      item.fallbackPoster || buildPosterDataUri(item.title, item.releaseDate);
-                  }}
-                  className="block h-full w-full object-cover"
-                />
+              <div className="relative h-56 w-full overflow-hidden bg-slate-950">
+                <MoviePoster movie={item} variant="poster" />
                 <span className="absolute top-2.5 left-2.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
                   {item.releaseDate}
                 </span>

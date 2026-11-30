@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import HomePage from './pages/HomePage';
 import BookingPage from './pages/BookingPage';
 import MyBookingsPage from './pages/MyBookingsPage';
+import AuthModal from './components/AuthModal';
+import MemberWalletModal from './components/MemberWalletModal';
+import { getActiveMember, logoutMember } from './utils/memberStore';
 
 const STORAGE_KEY = 'emovieticket_bookings_v1';
 
@@ -9,6 +12,9 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState('home');
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [bookingCount, setBookingCount] = useState(0);
+  const [member, setMember] = useState(() => getActiveMember());
+  const [authModalMode, setAuthModalMode] = useState(null); // 'register' | 'login' | null
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
 
   const refreshBookingCount = () => {
     try {
@@ -39,7 +45,7 @@ export default function App() {
     <div className="min-h-screen bg-slate-950 text-white flex flex-col">
       {/* Global Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <button
             type="button"
             onClick={() => handleNavigate('home')}
@@ -53,12 +59,12 @@ export default function App() {
                 eMovieTicket <span className="text-indigo-400">Nepal</span>
               </span>
               <span className="block text-[10px] font-medium text-slate-400">
-                3D Seat Preview & Instant QR Pass
+                3D Seat Preview • Loyalty Club • QR Pass
               </span>
             </div>
           </button>
 
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => handleNavigate('home')}
@@ -87,6 +93,25 @@ export default function App() {
                 </span>
               )}
             </button>
+
+            {member ? (
+              <button
+                type="button"
+                onClick={() => setIsWalletOpen(true)}
+                className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-500/25 transition cursor-pointer"
+              >
+                <span>★ {member.points} Pts</span>
+                <span className="hidden sm:inline text-white/90">({member.fullName.split(' ')[0]})</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalMode('register')}
+                className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-400/20 hover:bg-amber-300 transition cursor-pointer"
+              >
+                Register / Sign In
+              </button>
+            )}
           </nav>
         </div>
       </header>
@@ -98,6 +123,8 @@ export default function App() {
             onSelectMovie={handleBookMovie}
             onBookMovie={handleBookMovie}
             onNavigate={handleNavigate}
+            member={member}
+            onOpenAuth={(mode) => setAuthModalMode(mode)}
           />
         )}
 
@@ -105,6 +132,9 @@ export default function App() {
           <BookingPage
             movie={selectedMovie}
             selectedMovie={selectedMovie}
+            member={member}
+            onMemberUpdated={(updatedMember) => setMember(updatedMember)}
+            onOpenAuth={(mode) => setAuthModalMode(mode)}
             onBack={() => handleNavigate('home')}
             onNavigate={handleNavigate}
             onBookingConfirmed={refreshBookingCount}
@@ -121,10 +151,27 @@ export default function App() {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
-        eMovieTicket Nepal • Supporting QFX, Big Movies, FCube, INI & One Cinemas Across Nepal
+        eMovieTicket Nepal • Infinity Movies, QFX, Big Movies, FCube & iNi Cinemas Loyalty & 3D Ticketing
       </footer>
+
+      {/* Registration / Login Modal */}
+      <AuthModal
+        isOpen={Boolean(authModalMode)}
+        initialTab={authModalMode || 'register'}
+        onClose={() => setAuthModalMode(null)}
+        onAuthSuccess={(loggedInMember) => setMember(loggedInMember)}
+      />
+
+      {/* Member Loyalty Card & Points History Modal */}
+      <MemberWalletModal
+        member={isWalletOpen ? member : null}
+        onClose={() => setIsWalletOpen(false)}
+        onLogout={() => {
+          logoutMember();
+          setMember(null);
+        }}
+      />
     </div>
   );
 }

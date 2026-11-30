@@ -1,20 +1,19 @@
 import React, { useState } from 'react';
 import { calculateSeatPerspective } from '../utils/seatPerspective';
-import { buildPosterDataUri } from '../data/mockCinemaData';
+import MoviePoster from './MoviePoster';
 
 export default function SeatPovViewport({
   activeSeat = 'E6',
+  movie = null,
   movieTitle = 'FEATURE PRESENTATION',
-  moviePoster = '',
-  cinemaName = 'QFX Cinemas — Labim Mall',
-  hallName = 'Audi 1 (Dolby Atmos)',
+  cinemaName = 'Infinity Movies',
+  hallName = 'Infinity Audi 1 (Dolby Atmos)',
   isHoveredPreview = false,
 }) {
   const [lookOffset, setLookOffset] = useState({ x: 0, y: 0 });
   const [curvedScreen, setCurvedScreen] = useState(true);
 
   const pov = calculateSeatPerspective(activeSeat);
-  const screenArt = moviePoster || buildPosterDataUri(movieTitle, cinemaName);
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -31,7 +30,6 @@ export default function SeatPovViewport({
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-950/90 p-4 shadow-2xl">
-      {/* Top HUD Bar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
@@ -112,26 +110,15 @@ export default function SeatPovViewport({
             </div>
           </div>
 
-          {/* Ceiling */}
-          <div
-            className="pointer-events-none absolute -top-6 h-24 w-72 border-b border-slate-800/80 bg-gradient-to-b from-black to-slate-900/40"
-            style={{ transform: 'rotateX(-65deg)' }}
-          />
-
-          {/* Main Cinema Screen with Live Movie Artwork */}
+          {/* Main Cinema Screen */}
           <div
             className={`relative z-10 flex h-36 w-64 sm:h-40 sm:w-76 flex-col items-center justify-between overflow-hidden border-2 border-indigo-300/60 bg-slate-950 p-3 shadow-[0_0_45px_rgba(99,102,241,0.5)] transition-all duration-300 ${
               curvedScreen ? 'rounded-[22px]' : 'rounded-md'
             }`}
           >
-            <img
-              src={screenArt}
-              alt={movieTitle}
-              onError={(e) => {
-                e.currentTarget.src = buildPosterDataUri(movieTitle, cinemaName);
-              }}
-              className="absolute inset-0 h-full w-full object-cover opacity-55 scale-105"
-            />
+            <div className="absolute inset-0 opacity-55 scale-105">
+              <MoviePoster movie={movie || { title: movieTitle }} variant="backdrop" />
+            </div>
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/80" />
 
             <div className="relative z-10 flex w-full items-center justify-between gap-2 text-[9px] font-mono tracking-wider text-indigo-200 uppercase">

@@ -4,75 +4,95 @@ import {
   THEATERS,
   SHOWTIMES,
   getSeededOccupiedSeats,
-  buildPosterDataUri,
 } from '../data/mockCinemaData';
 
-const LIVE_CACHE_KEY = 'emovieticket_forever_live_v3';
+const LIVE_CACHE_KEY = 'emovieticket_real_posters_v4';
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
-function mapTmdbMovie(item, isUpcoming = false) {
-  const title = item.title || item.original_title || 'Untitled Release';
-  const langMap = { ne: 'Nepali', hi: 'Hindi', en: 'English', ja: 'Japanese', ko: 'Korean' };
-  const language = langMap[item.original_language] || 'International';
-
-  return {
-    id: `tmdb-${item.id}`,
-    title,
-    tagline: isUpcoming ? `Releasing ${item.release_date}` : 'Now Playing in Cinemas',
-    description: item.overview || 'Experience this theatrical release in Dolby Atmos & 3D.',
-    genre: isUpcoming ? 'Upcoming Theatrical' : 'Now Showing',
-    duration: '2h 25m',
-    rating: item.adult ? 'A' : 'PG-13',
-    score: item.vote_average ? Number(item.vote_average.toFixed(1)) : 8.5,
-    language,
-    releaseDate: item.release_date || (isUpcoming ? 'Coming Soon' : 'Now Showing'),
-    isNewRelease: !isUpcoming,
-    formats: ['Dolby Atmos', '2D'],
-    poster: item.poster_path
-      ? `https://image.tmdb.org/t/p/w500${item.poster_path}`
-      : buildPosterDataUri(title, `${language} • ${item.release_date || ''}`),
-    backdrop: item.backdrop_path
-      ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path}`
-      : buildPosterDataUri(title, 'NOW SHOWING IN NEPAL'),
-  };
+async function fetchFromTmdb(query) {
+  if (!TMDB_API_KEY) return null;
+  try {
+    const res = await fetch(
+      `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}`
+    );
+    const data = await res.json();
+    const hit = data?.results?.find((r) => r.poster_path) || data?.results?.[0];
+    if (hit?.poster_path) {
+      return {
+        poster: `https://image.tmdb.org/t/p/w500${hit.poster_path}`,
+        backdrop: hit.backdrop_path
+          ? `https://image.tmdb.org/t/p/w1280${hit.backdrop_path}`
+          : `https://image.tmdb.org/t/p/w500${hit.poster_path}`,
+      };
+    }
+  } catch {
+    // Continue to next source
+  }
+  return null;
 }
 
-async function fetchTmdbLiveCatalog() {
-  if (!TMDB_API_KEY) return null;
-
+async function fetchFromItunes(query) {
   try {
-    const [nowRes, upRes, nepalRes] = await Promise.all([
-      fetch(`https://api.themoviedb.org/3/movie/now_playing?api_key=${TMDB_API_KEY}&page=1`),
-      fetch(`https://api.themoviedb.org/3/movie/upcoming?api_key=${TMDB_API_KEY}&page=1`),
-      fetch(
-        `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&with_original_language=ne&sort_by=primary_release_date.desc&page=1`
-      ),
-    ]);
-
-    const [nowData, upData, nepalData] = await Promise.all([
-      nowRes.json(),
-      upRes.json(),
-      nepalRes.json(),
-    ]);
-
-    const nepaliLive = (nepalData?.results || []).slice(0, 6).map((m) => mapTmdbMovie(m, false));
-    const globalNow = (nowData?.results || []).slice(0, 6).map((m) => mapTmdbMovie(m, false));
-    const globalSoon = (upData?.results || []).slice(0, 6).map((m) => mapTmdbMovie(m, true));
-
-    const seen = new Set();
-    const mergedNow = [...nepaliLive, ...globalNow].filter((m) => {
-      if (seen.has(m.title.toLowerCase())) return false;
-      seen.add(m.title.toLowerCase());
-      return true;
-    });
-
-    return {
-      movies: mergedNow,
-      comingSoon: globalSoon,
-    };
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=movie&limit=1`
+    );
+    const data = await res.json();
+    const hit = data?.results?.[0];
+    if (hit?.artworkUrl100) {
+      const highRes = hit.artworkUrl100.replace('100x100bb', '600x900bb');
+      return { poster: highRes, backdrop: highRes };
+    }
   } catch {
-    return null;
+    // Continue to Wikipedia
   }
+  return null;
+}
+
+async function fetchFromWikipedia(query) {
+  try {
+    const searchRes = await fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        query
+      )}&format=json&origin=*`
+    );
+    const searchData = await searchRes.json();
+    const pageTitle = searchData?.query?.search?.[0]?.title;
+    if (!pageTitle) return null;
+
+    const summaryRes = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`
+    );
+    const summary = await summaryRes.json();
+    const img = summary?.originalimage?.source || summary?.thumbnail?.source;
+    if (img) {
+      return { poster: img, backdrop: img };
+    }
+  } catch {
+    // Return null so MoviePoster renders theatrical billing poster
+  }
+  return null;
+}
+
+export async function resolveRealMoviePoster(movie) {
+  if (movie.poster && movie.poster.startsWith('http')) {
+    return movie;
+  }
+
+  const cleanTitle = movie.title.replace(/\(3D\)/gi, '').trim();
+  const queries = [movie.searchQuery, cleanTitle].filter(Boolean);
+
+  for (const q of queries) {
+    const tmdb = await fetchFromTmdb(q);
+    if (tmdb) return { ...movie, ...tmdb };
+
+    const itunes = await fetchFromItunes(q);
+    if (itunes) return { ...movie, ...itunes };
+
+    const wiki = await fetchFromWikipedia(q);
+    if (wiki) return { ...movie, ...wiki };
+  }
+
+  return movie;
 }
 
 export async function syncLiveNepalFeed(forceRefresh = false) {
@@ -83,45 +103,20 @@ export async function syncLiveNepalFeed(forceRefresh = false) {
         return cached;
       }
     } catch {
-      // Ignore storage error
+      // Ignore cache error
     }
   }
 
-  let cronFeed = null;
-  try {
-    const jsonRes = await fetch('/live-nepal-shows.json', { cache: 'no-store' });
-    if (jsonRes.ok) {
-      cronFeed = await jsonRes.json();
-    }
-  } catch {
-    // Optional cron JSON not present yet
-  }
-
-  const tmdbLive = await fetchTmdbLiveCatalog();
-
-  const finalMovies =
-    cronFeed?.movies?.length
-      ? cronFeed.movies
-      : tmdbLive?.movies?.length
-      ? tmdbLive.movies
-      : MOVIES;
-
-  const finalComingSoon =
-    cronFeed?.comingSoon?.length
-      ? cronFeed.comingSoon
-      : tmdbLive?.comingSoon?.length
-      ? tmdbLive.comingSoon
-      : COMING_SOON;
+  const [resolvedMovies, resolvedComingSoon] = await Promise.all([
+    Promise.all(MOVIES.map(resolveRealMoviePoster)),
+    Promise.all(COMING_SOON.map(resolveRealMoviePoster)),
+  ]);
 
   const payload = {
     syncedAt: Date.now(),
-    source: cronFeed
-      ? 'Automated Nepal Multiplex Cron Feed'
-      : tmdbLive
-      ? 'Live TMDb + Nepal Cinema Catalog'
-      : 'Nepal Multiplex Live Lineup',
-    movies: finalMovies,
-    comingSoon: finalComingSoon,
+    source: 'Nepal Multiplex Live Feed (Infinity • QFX • Big Movies • FCube • INI)',
+    movies: resolvedMovies,
+    comingSoon: resolvedComingSoon,
     theaters: THEATERS,
     showtimes: SHOWTIMES,
   };
@@ -161,6 +156,7 @@ export async function fetchOccupiedSeats(showtimeId, theaterId, hall, time) {
 
 export default {
   syncLiveNepalFeed,
+  resolveRealMoviePoster,
   fetchNowShowingMovies,
   fetchComingSoonMovies,
   fetchTheaters,
