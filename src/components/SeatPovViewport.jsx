@@ -4,6 +4,8 @@ import { calculateSeatPerspective } from '../utils/seatPerspective';
 export default function SeatPovViewport({
   activeSeat = 'E6',
   movieTitle = 'FEATURE PRESENTATION',
+  cinemaName = 'QFX Cinemas — Labim Mall',
+  hallName = 'Audi 1 (Dolby Atmos)',
   isHoveredPreview = false,
 }) {
   const [lookOffset, setLookOffset] = useState({ x: 0, y: 0 });
@@ -13,7 +15,7 @@ export default function SeatPovViewport({
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const normX = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1 to 1
+    const normX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const normY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     setLookOffset({
       x: +(normX * 7).toFixed(2),
@@ -23,7 +25,6 @@ export default function SeatPovViewport({
 
   const resetLook = () => setLookOffset({ x: 0, y: 0 });
 
-  // Dynamic audience head silhouettes in front of viewer (more visible in back rows)
   const frontRowCount = Math.min(7, pov.rowIndex);
 
   return (
@@ -33,7 +34,7 @@ export default function SeatPovViewport({
         <div className="flex items-center gap-2">
           <span className="inline-flex h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
           <h3 className="text-sm font-bold tracking-wide text-white uppercase">
-            3D Seat-to-Screen POV — <span className="text-indigo-400">{pov.seatId}</span>
+            3D Seat POV — <span className="text-indigo-400">{pov.seatId}</span>
           </h3>
           {isHoveredPreview && (
             <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-500/30">
@@ -48,7 +49,7 @@ export default function SeatPovViewport({
             onClick={() => setCurvedScreen((prev) => !prev)}
             className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-indigo-500 hover:text-white transition"
           >
-            {curvedScreen ? 'IMAX Curved' : 'Standard Flat'}
+            {curvedScreen ? 'Curved Laser' : 'Flat Scope'}
           </button>
           <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
             {pov.immersionScore}% Score
@@ -63,7 +64,6 @@ export default function SeatPovViewport({
         className="relative h-64 sm:h-72 w-full overflow-hidden rounded-xl border border-slate-800 bg-gradient-to-b from-slate-950 via-slate-900 to-black select-none cursor-crosshair"
         style={{ perspective: '920px' }}
       >
-        {/* Ambient Screen Glow Reflection */}
         <div
           className="pointer-events-none absolute inset-0 opacity-45 blur-2xl transition-all duration-500"
           style={{
@@ -89,9 +89,7 @@ export default function SeatPovViewport({
           {/* Left 3D Acoustic Wall */}
           <div
             className="pointer-events-none absolute -left-16 h-64 w-36 border-r border-indigo-500/30 bg-gradient-to-r from-slate-950 via-slate-900/90 to-indigo-950/30"
-            style={{
-              transform: 'rotateY(68deg) translateZ(-30px)',
-            }}
+            style={{ transform: 'rotateY(68deg) translateZ(-30px)' }}
           >
             <div className="mt-10 flex flex-col gap-8 px-4">
               <div className="h-1.5 w-full rounded-full bg-indigo-500/40 shadow-[0_0_12px_#6366f1]" />
@@ -103,9 +101,7 @@ export default function SeatPovViewport({
           {/* Right 3D Acoustic Wall */}
           <div
             className="pointer-events-none absolute -right-16 h-64 w-36 border-l border-indigo-500/30 bg-gradient-to-l from-slate-950 via-slate-900/90 to-indigo-950/30"
-            style={{
-              transform: 'rotateY(-68deg) translateZ(-30px)',
-            }}
+            style={{ transform: 'rotateY(-68deg) translateZ(-30px)' }}
           >
             <div className="mt-10 flex flex-col gap-8 px-4">
               <div className="h-1.5 w-full rounded-full bg-indigo-500/40 shadow-[0_0_12px_#6366f1]" />
@@ -114,7 +110,7 @@ export default function SeatPovViewport({
             </div>
           </div>
 
-          {/* Ceiling LED Guide Strips */}
+          {/* Ceiling */}
           <div
             className="pointer-events-none absolute -top-6 h-24 w-72 border-b border-slate-800/80 bg-gradient-to-b from-black to-slate-900/40"
             style={{ transform: 'rotateX(-65deg)' }}
@@ -126,37 +122,35 @@ export default function SeatPovViewport({
               curvedScreen ? 'rounded-[22px]' : 'rounded-md'
             }`}
           >
-            {/* Animated Cinema Visual Layer */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-600/35 via-sky-900/25 to-slate-950 animate-pulse" />
-            <div className="relative z-10 flex w-full items-center justify-between text-[9px] font-mono tracking-widest text-indigo-200/80 uppercase">
-              <span>DOLBY VISION</span>
-              <span>2.39:1 SCOPE</span>
+            <div className="relative z-10 flex w-full items-center justify-between gap-2 text-[9px] font-mono tracking-wider text-indigo-200/85 uppercase">
+              <span className="truncate">{cinemaName}</span>
+              <span className="shrink-0">{hallName}</span>
             </div>
 
             <div className="relative z-10 text-center px-2">
-              <p className="text-[10px] font-semibold tracking-[0.25em] text-sky-300 uppercase">
-                Now Previewing
+              <p className="text-[10px] font-semibold tracking-[0.22em] text-sky-300 uppercase">
+                Live Screen Angle
               </p>
               <h4 className="mt-1 line-clamp-1 text-sm sm:text-base font-extrabold tracking-wide text-white drop-shadow">
                 {movieTitle}
               </h4>
             </div>
 
-            {/* Subtle Widescreen Letterbox Bars */}
-            <div className="relative z-10 flex w-full items-center justify-between text-[9px] text-slate-300/80">
+            <div className="relative z-10 flex w-full items-center justify-between text-[9px] text-slate-300/85">
               <span>{pov.audioBalance}</span>
-              <span>{pov.distanceMeters}m away</span>
+              <span>{pov.distanceMeters}m from screen</span>
             </div>
           </div>
 
-          {/* Auditorium Floor Perspective Grid */}
+          {/* Auditorium Floor Grid */}
           <div
             className="pointer-events-none absolute -bottom-12 h-28 w-96 border-t border-indigo-500/20 bg-[linear-gradient(to_right,rgba(99,102,241,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(99,102,241,0.12)_1px,transparent_1px)] bg-[size:22px_14px]"
             style={{ transform: 'rotateX(68deg)' }}
           />
         </div>
 
-        {/* Foreground Seat Headrest Silhouettes (Depth Cue) */}
+        {/* Foreground Seat Silhouettes */}
         {frontRowCount > 0 && (
           <div className="pointer-events-none absolute bottom-0 inset-x-0 z-20 flex items-end justify-center gap-3 px-6 opacity-85">
             {Array.from({ length: 9 }).map((_, idx) => (
@@ -172,7 +166,6 @@ export default function SeatPovViewport({
           </div>
         )}
 
-        {/* Interactive Hint Overlay */}
         <div className="pointer-events-none absolute top-2.5 right-3 z-20 rounded bg-black/60 px-2 py-0.5 text-[10px] text-slate-300 backdrop-blur-sm">
           Move cursor to look around
         </div>
@@ -195,7 +188,7 @@ export default function SeatPovViewport({
         <div className="rounded-xl border border-slate-800/90 bg-slate-900/70 p-2.5">
           <span className="block text-[10px] text-slate-400 uppercase">Seat Tier</span>
           <span className="font-semibold text-amber-300">
-            {pov.tier.name} (${pov.tier.price})
+            {pov.tier.name} (Rs. {pov.tier.price})
           </span>
         </div>
       </div>

@@ -32,7 +32,7 @@ export default function SeatMap({
             Smart Seat Finder
           </p>
           <p className="text-xs text-slate-300">
-            Auto-select the highest-rated sightline block for your group
+            Auto-select the best center sightline seats for your group
           </p>
         </div>
 
@@ -109,12 +109,11 @@ export default function SeatMap({
                           onMouseEnter={() => !isOccupied && onHoverSeat && onHoverSeat(seatId)}
                           onMouseLeave={() => onHoverSeat && onHoverSeat(null)}
                           onClick={() => onToggleSeat(seatId)}
-                          title={`${seatId} • ${tier.name} ($${tier.price})`}
+                          title={`${seatId} • ${tier.name} (Rs. ${tier.price})`}
                           className={`h-7 w-7 sm:h-8 sm:w-8 rounded-t-lg border text-[11px] font-semibold transition-all duration-150 ${seatClasses}`}
                         >
                           {col}
                         </button>
-                        {/* Center Aisle Gap after Column 6 */}
                         {col === 6 && <div className="w-4 sm:w-6" />}
                       </React.Fragment>
                     );
@@ -132,15 +131,15 @@ export default function SeatMap({
       <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-t border-slate-800 pt-4 text-xs text-slate-300">
         <div className="flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t border border-slate-600 bg-slate-800" />
-          <span>Standard ($12)</span>
+          <span>Standard (Rs. 350)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t border border-indigo-500/50 bg-indigo-950" />
-          <span>Executive ($16)</span>
+          <span>Executive (Rs. 500)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t border border-amber-500/50 bg-amber-950" />
-          <span>VIP Recliner ($22)</span>
+          <span>VIP Sofa (Rs. 800)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="h-3.5 w-3.5 rounded-t bg-emerald-500" />

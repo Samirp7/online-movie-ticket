@@ -5,8 +5,21 @@ import SeatPovViewport from '../components/SeatPovViewport';
 import TicketModal from '../components/TicketModal';
 import { calculateSeatPerspective, getSeatTier } from '../utils/seatPerspective';
 
-const SHOWTIMES = ['1:30 PM', '4:45 PM', '7:30 PM (IMAX)', '10:15 PM'];
+const SHOWTIMES = ['11:30 AM (Morning)', '2:45 PM', '6:15 PM', '9:15 PM (Night)'];
 const STORAGE_KEY = 'emovieticket_bookings_v1';
+
+// Generates realistic occupied seats per cinema + hall + showtime
+function getBaseOccupiedSeats(keyString) {
+  const pool = [
+    'B4', 'B5', 'C6', 'C7', 'D4', 'D5', 'D8', 'E3', 'E4', 'E9', 'E10',
+    'F5', 'F6', 'F7', 'G4', 'G5', 'G8', 'H6', 'H7',
+  ];
+  let hash = 0;
+  for (let i = 0; i < keyString.length; i++) {
+    hash = (hash * 31 + keyString.charCodeAt(i)) % 997;
+  }
+  return pool.filter((_, idx) => (hash + idx * 7) % 3 === 0);
+}
 
 export default function BookingPage({
   movie: propMovie,
@@ -16,20 +29,39 @@ export default function BookingPage({
   onBookingConfirmed,
 }) {
   const moviesList = cinemaData.MOVIES || cinemaData.movies || cinemaData.default || [];
+  const cinemas = cinemaData.NEPAL_CINEMAS || [];
+  const cities = cinemaData.NEPAL_CITIES || ['All Cities', 'Kathmandu', 'Lalitpur'];
+
   const movie =
     propMovie ||
     selectedMovie ||
     moviesList[0] || {
       id: '1',
-      title: 'Interstellar: IMAX Re-Release',
-      genre: 'Sci-Fi / Adventure',
-      duration: '2h 49m',
+      title: 'Purna Bahadur Ko Sarangi',
+      genre: 'Drama / Musical',
+      duration: '2h 32m',
     };
 
+  const [selectedCity, setSelectedCity] = useState('All Cities');
+  const filteredCinemas = useMemo(() => {
+    if (selectedCity === 'All Cities') return cinemas;
+    return cinemas.filter((c) => c.city === selectedCity);
+  }, [cinemas, selectedCity]);
+
+  const [selectedCinemaId, setSelectedCinemaId] = useState(cinemas[0]?.id || 'qfx-labim');
+  const activeCinema = useMemo(
+    () =>
+      filteredCinemas.find((c) => c.id === selectedCinemaId) ||
+      filteredCinemas[0] ||
+      cinemas[0],
+    [filteredCinemas, selectedCinemaId, cinemas]
+  );
+
+  const [selectedHall, setSelectedHall] = useState(activeCinema?.halls?.[0] || 'Audi 1');
   const [selectedShowtime, setSelectedShowtime] = useState(SHOWTIMES[2]);
   const [selectedSeats, setSelectedSeats] = useState(['E6', 'E7']);
   const [hoveredSeat, setHoveredSeat] = useState(null);
-  const [secondsLeft, setSecondsLeft] = useState(300); // 5-minute seat lock
+  const [secondsLeft, setSecondsLeft] = useState(300);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [savedBookings, setSavedBookings] = useState(() => {
     try {
@@ -39,13 +71,28 @@ export default function BookingPage({
     }
   });
 
+  // Sync hall when switching cinema
+  useEffect(() => {
+    if (activeCinema?.halls?.length && !activeCinema.halls.includes(selectedHall)) {
+      setSelectedHall(activeCinema.halls[0]);
+      setSelectedSeats([]);
+    }
+  }, [activeCinema, selectedHall]);
+
   const occupiedSeats = useMemo(() => {
-    const baseOccupied = ['B5', 'B6', 'C7', 'D4', 'D5', 'E1', 'E2', 'F8', 'F9', 'G6'];
+    const seedKey = `${movie.id}-${activeCinema?.id}-${selectedHall}-${selectedShowtime}`;
+    const baseOccupied = getBaseOccupiedSeats(seedKey);
     const userBooked = savedBookings
-      .filter((b) => String(b.movieId) === String(movie.id) && b.showtime === selectedShowtime)
+      .filter(
+        (b) =>
+          String(b.movieId) === String(movie.id) &&
+          b.cinemaId === activeCinema?.id &&
+          b.auditorium === selectedHall &&
+          b.showtime === selectedShowtime
+      )
       .flatMap((b) => b.seats);
     return Array.from(new Set([...baseOccupied, ...userBooked]));
-  }, [savedBookings, movie.id, selectedShowtime]);
+  }, [savedBookings, movie.id, activeCinema, selectedHall, selectedShowtime]);
 
   useEffect(() => {
     if (selectedSeats.length === 0) return;
@@ -90,19 +137,23 @@ export default function BookingPage({
     : 0;
 
   const handleConfirmBooking = () => {
-    if (selectedSeats.length === 0) return;
+    if (selectedSeats.length === 0 || !activeCinema) return;
 
     const newBooking = {
-      bookingId: `EMT-${Date.now().toString(36).toUpperCase()}`,
+      bookingId: `EMT-NP-${Date.now().toString(36).toUpperCase()}`,
       movieId: movie.id,
       movieTitle: movie.title,
+      cinemaId: activeCinema.id,
+      cinemaName: activeCinema.name,
+      cinemaLocation: activeCinema.location,
+      cinemaCity: activeCinema.city,
+      auditorium: selectedHall,
       date: new Date().toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
       }),
       showtime: selectedShowtime,
-      auditorium: selectedShowtime.includes('IMAX') ? 'IMAX Laser Hall 1' : 'Dolby Atmos Hall 2',
       seats: [...selectedSeats].sort(),
       totalPrice,
       avgImmersion,
@@ -131,8 +182,8 @@ export default function BookingPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 text-white">
-      {/* Movie & Showtime Bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+      {/* Movie Header */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
         <div>
           {(onBack || onNavigate) && (
             <button
@@ -144,29 +195,132 @@ export default function BookingPage({
             </button>
           )}
           <div className="block text-xs font-bold tracking-wider text-indigo-400 uppercase">
-            {movie.genre || 'Now Showing'} • {movie.duration || '2h 15m'}
+            {movie.genre || 'Now Showing'} • {movie.duration || '2h 30m'}
           </div>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold">{movie.title}</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {SHOWTIMES.map((time) => (
-            <button
-              key={time}
-              type="button"
-              onClick={() => {
-                setSelectedShowtime(time);
-                setSelectedSeats([]);
-              }}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                selectedShowtime === time
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                  : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-indigo-500'
-              }`}
-            >
-              {time}
-            </button>
-          ))}
+        <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/30 px-4 py-2.5 text-right">
+          <span className="block text-[11px] font-semibold text-indigo-300 uppercase">
+            Selected Venue
+          </span>
+          <span className="text-sm font-extrabold text-white">{activeCinema?.name}</span>
+          <span className="block text-xs text-slate-400">📍 {activeCinema?.location}</span>
+        </div>
+      </div>
+
+      {/* Nepal City, Cinema Hall & Showtime Selector */}
+      <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 space-y-4">
+        {/* City Filter Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            1. Choose City & Nepal Multiplex
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {cities.map((city) => (
+              <button
+                key={city}
+                type="button"
+                onClick={() => {
+                  setSelectedCity(city);
+                  setSelectedSeats([]);
+                }}
+                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  selectedCity === city
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                {city}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Cinema Hall Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {filteredCinemas.map((cinema) => {
+            const isSelected = activeCinema?.id === cinema.id;
+            return (
+              <button
+                key={cinema.id}
+                type="button"
+                onClick={() => {
+                  setSelectedCinemaId(cinema.id);
+                  setSelectedHall(cinema.halls[0]);
+                  setSelectedSeats([]);
+                }}
+                className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                  isSelected
+                    ? 'border-indigo-400 bg-indigo-950/45 shadow-lg shadow-indigo-950/50'
+                    : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm font-extrabold text-white">{cinema.name}</span>
+                  <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+                    {cinema.city}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-400">📍 {cinema.location}</p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {cinema.facilities.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 border border-slate-800"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Screen / Auditorium & Showtime Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-400 uppercase mr-1">Screen:</span>
+            {activeCinema?.halls.map((hall) => (
+              <button
+                key={hall}
+                type="button"
+                onClick={() => {
+                  setSelectedHall(hall);
+                  setSelectedSeats([]);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  selectedHall === hall
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500'
+                }`}
+              >
+                {hall}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-400 uppercase mr-1">Showtime:</span>
+            {SHOWTIMES.map((time) => (
+              <button
+                key={time}
+                type="button"
+                onClick={() => {
+                  setSelectedShowtime(time);
+                  setSelectedSeats([]);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  selectedShowtime === time
+                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-indigo-500'
+                }`}
+              >
+                {time}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -176,6 +330,8 @@ export default function BookingPage({
           <SeatPovViewport
             activeSeat={activePovSeat}
             movieTitle={movie.title}
+            cinemaName={activeCinema?.name}
+            hallName={selectedHall}
             isHoveredPreview={Boolean(hoveredSeat)}
           />
 
@@ -207,7 +363,7 @@ export default function BookingPage({
                         key={seat}
                         className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300"
                       >
-                        {seat} ({tier.badge} • ${tier.price})
+                        {seat} ({tier.badge} • Rs. {tier.price})
                       </span>
                     );
                   })}
@@ -219,7 +375,7 @@ export default function BookingPage({
                       Total ({selectedSeats.length} {selectedSeats.length === 1 ? 'ticket' : 'tickets'})
                     </span>
                     <span className="text-2xl font-extrabold text-white">
-                      ${totalPrice.toFixed(2)}
+                      Rs. {totalPrice.toLocaleString()}
                     </span>
                   </div>
 

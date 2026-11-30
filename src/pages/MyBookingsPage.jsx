@@ -37,7 +37,7 @@ export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold">My QR E-Tickets</h1>
           <p className="text-sm text-slate-400">
-            Present any QR pass below at the theater scanner for entry
+            Present any QR pass below at the Nepal cinema entrance gate
           </p>
         </div>
 
@@ -65,7 +65,7 @@ export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center">
           <p className="text-lg font-bold text-slate-200">No booked tickets yet</p>
           <p className="mt-1 text-sm text-slate-400">
-            Pick a movie, test your 3D seat angle, and generate your first scannable QR pass.
+            Choose a multiplex in Kathmandu, Lalitpur, Pokhara, or Chitwan to generate your QR pass.
           </p>
           <button
             type="button"
@@ -78,10 +78,17 @@ export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {bookings.map((item) => {
+            const cinemaName = item.cinemaName || 'QFX Cinemas — Labim Mall';
+            const cinemaLocation = item.cinemaLocation || 'Pulchowk, Lalitpur';
+            const auditorium = item.auditorium || 'Audi 1';
+
             const qrValue = JSON.stringify({
-              app: 'eMovieTicket',
+              app: 'eMovieTicket Nepal',
               ref: item.bookingId,
               movie: item.movieTitle,
+              cinema: cinemaName,
+              location: cinemaLocation,
+              hall: auditorium,
               seats: item.seats,
               showtime: item.showtime,
             });
@@ -96,11 +103,14 @@ export default function MyBookingsPage({ onNavigate, onBrowseMovies, onBack }) {
                     {item.bookingId}
                   </span>
                   <h3 className="text-lg font-extrabold text-white">{item.movieTitle}</h3>
-                  <p className="text-xs text-slate-400">
-                    {item.date} • {item.showtime}
+                  <p className="text-xs font-semibold text-indigo-300">
+                    {cinemaName} • {auditorium}
                   </p>
-                  <p className="text-xs font-bold text-indigo-300">
-                    Seats: {item.seats.join(', ')} (${item.totalPrice.toFixed(2)})
+                  <p className="text-xs text-slate-400">
+                    📍 {cinemaLocation} • {item.date} ({item.showtime})
+                  </p>
+                  <p className="text-xs font-bold text-emerald-300">
+                    Seats: {item.seats.join(', ')} • Rs. {Number(item.totalPrice || 0).toLocaleString()}
                   </p>
                   <button
                     type="button"

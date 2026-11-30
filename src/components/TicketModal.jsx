@@ -4,14 +4,21 @@ import { QRCodeSVG } from 'qrcode.react';
 export default function TicketModal({ booking, onClose, onGoToBookings }) {
   if (!booking) return null;
 
+  const cinemaName = booking.cinemaName || 'QFX Cinemas — Labim Mall';
+  const cinemaLocation = booking.cinemaLocation || 'Pulchowk, Lalitpur';
+  const auditorium = booking.auditorium || 'Audi 1 (Dolby Atmos)';
+
   const qrPayload = JSON.stringify({
-    app: 'eMovieTicket',
+    app: 'eMovieTicket Nepal',
     ref: booking.bookingId,
     movie: booking.movieTitle,
+    cinema: cinemaName,
+    location: cinemaLocation,
+    hall: auditorium,
     date: booking.date,
     time: booking.showtime,
     seats: booking.seats,
-    auditorium: booking.auditorium || 'IMAX Hall 1',
+    totalNPR: booking.totalPrice,
     verified: true,
   });
 
@@ -26,7 +33,7 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
         <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-sky-600 p-5 text-white">
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
-              Confirmed E-Ticket
+              eMovieTicket Nepal • E-Pass
             </span>
             <button
               type="button"
@@ -37,8 +44,11 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
             </button>
           </div>
           <h3 className="mt-3 text-xl font-extrabold leading-tight">{booking.movieTitle}</h3>
-          <p className="mt-1 text-xs text-indigo-100">
-            {booking.auditorium || 'IMAX Laser Hall 1'} • {booking.date} at {booking.showtime}
+          <p className="mt-1 text-xs font-semibold text-white/95">
+            {cinemaName} • {auditorium}
+          </p>
+          <p className="text-[11px] text-indigo-100">
+            📍 {cinemaLocation} • {booking.date} at {booking.showtime}
           </p>
         </div>
 
@@ -54,7 +64,7 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
             <div className="text-right">
               <span className="block text-slate-400 uppercase">Total Paid</span>
               <span className="text-base font-extrabold text-white">
-                ${booking.totalPrice.toFixed(2)}
+                Rs. {Number(booking.totalPrice || 0).toLocaleString()}
               </span>
             </div>
             <div>
@@ -86,7 +96,7 @@ export default function TicketModal({ booking, onClose, onGoToBookings }) {
               />
             </div>
             <p className="mt-3 text-center text-xs font-medium text-slate-300">
-              Scan at theater entrance gate for instant admission
+              Scan at {cinemaName} gate for entry
             </p>
             <p className="mt-0.5 font-mono text-[11px] text-slate-500">{booking.bookingId}</p>
           </div>
